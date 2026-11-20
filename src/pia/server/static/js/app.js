@@ -1,6 +1,7 @@
 // The shell: session, routing, navigation and the overlays. Pages live in their own modules.
 import { html, render, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api, setReachabilityHandler, setUnauthorisedHandler } from "./api.js";
+import { Discuss } from "./discuss.js";
 import { Library, Search, Space, SpacesIndex, Topic } from "./feeds.js";
 import { ReaderSheet } from "./item.js";
 import { Opportunities } from "./opportunities.js";
@@ -363,6 +364,7 @@ function App() {
   else if (section === "sources") page = html`<${Sources} ...${common} />`;
   else if (section === "interests") page = html`<${Interests} ...${common} />`;
   else if (section === "settings") page = html`<${Settings} ...${common} />`;
+  else if (section === "discuss") page = html`<${Discuss} ...${common} key=${arg} id=${Number(arg)} />`;
   else page = html`<div class="page"><${Empty} title="Page not found">The link may be out of date. <a class="textlink" href="#/">Go to Today</a>.<//></div>`;
 
   const dueSoon = opportunities ? foldOpportunities(opportunities.opportunities).filter((o) => o.days_left !== null && o.days_left >= 0 && o.days_left <= 3).length : 0;

@@ -20,13 +20,14 @@ from pia.acquire import discovery
 from pia.acquire.runner import acquire
 from pia.config import DEFAULT_PROFILE, ConfigError, get_groq_api_key, get_jev_api_key, get_jev_model
 from pia.http import USER_AGENT
+from pia.discuss import learning as discussion_learning
 from pia.intel import jevfit, learn, opportunities, reader
 from pia.intel.assess import assess_pending
 from pia.intel.brief import write_brief
 from pia.intel.classify import Lexicon, classify_new
 from pia.intel.relate import relate_pending
 from pia.intel.score import refresh_rank, rescore
-from pia.intel.usage import Meter, ModelConfig, spent_today
+from pia.intel.usage import BUDGET_EXCLUDED_TASKS, Meter, ModelConfig, spent_today
 from pia.llm.client import GroqClient, LLMError
 from pia.notify import engine as notify
 from pia.profile import Profile, ProfileError, load_profile
@@ -51,6 +52,7 @@ class Services:
     profile: Profile | None = None
     notes: list[str] = field(default_factory=list)
     groq_key: str | None = None
+    retriever: object | None = None  # Discussions' source search; None means the default (tests replace it)
 
     def new_meter(self) -> Meter | None:
         """A fresh, independent model client for one request thread (the worker's own is not shared)."""
@@ -107,7 +109,7 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
     stats: dict = {}
     config = services.config
     llm = services.llm if models else None
-    over_budget = spent_today(conn, now) >= float(config.budget["daily_usd"])
+    over_budget = spent_today(conn, now, exclude_tasks=BUDGET_EXCLUDED_TASKS) >= float(config.budget["daily_usd"])
     if over_budget and llm is not None:
         stats["budget"] = "daily model budget reached; model steps skipped"
         llm = None
@@ -167,6 +169,9 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
                     break
             return written
         _step(stats, "briefs", do_briefs)
+
+    if llm is not None:  # after a discussion has been idle: read it for learning evidence (a few per cycle; skipped while learning is paused)
+        _step(stats, "discussions_learn", lambda: discussion_learning.learn_pending(conn, llm, config, now))
 
     if fetch and _due(conn, "discovery_last", DISCOVERY_EVERY, now):
         def do_discovery():

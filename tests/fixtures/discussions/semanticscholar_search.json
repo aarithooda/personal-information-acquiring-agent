@@ -1,0 +1,30 @@
+{
+  "_note": "Built from the Semantic Scholar API documentation, NOT from a live answer: unauthenticated requests answered 429 on every attempt during M0 (finding 15), so no real sample exists. Field names follow the documented paper-search response.",
+  "total": 2,
+  "offset": 0,
+  "next": 2,
+  "data": [
+    {
+      "paperId": "0000000000000000000000000000000000000001",
+      "title": "Hawking Radiation As Tunneling",
+      "url": "https://www.semanticscholar.org/paper/0000000000000000000000000000000000000001",
+      "venue": "Physical Review Letters",
+      "year": 2000,
+      "abstract": "A short derivation of Hawking radiation as a tunneling process (test fixture text).",
+      "externalIds": {"DOI": "10.1103/PhysRevLett.85.5042", "ArXiv": "hep-th/9907001"},
+      "openAccessPdf": {"url": "https://arxiv.org/pdf/hep-th/9907001", "status": "GREEN"},
+      "authors": [{"authorId": "1", "name": "M. Parikh"}, {"authorId": "2", "name": "F. Wilczek"}]
+    },
+    {
+      "paperId": "0000000000000000000000000000000000000002",
+      "title": "A paper with no abstract and no identifiers",
+      "url": "https://www.semanticscholar.org/paper/0000000000000000000000000000000000000002",
+      "venue": "",
+      "year": null,
+      "abstract": null,
+      "externalIds": {},
+      "openAccessPdf": null,
+      "authors": []
+    }
+  ]
+}

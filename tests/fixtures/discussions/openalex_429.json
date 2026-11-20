@@ -1,0 +1,5 @@
+{
+  "error": "Rate limit exceeded",
+  "message": "Anonymous search is temporarily rate-limited while the search cluster is under elevated load. Please retry in 31s, or use a free API key for uninterrupted access: https://openalex.org/rest-api.",
+  "retryAfter": 31
+}

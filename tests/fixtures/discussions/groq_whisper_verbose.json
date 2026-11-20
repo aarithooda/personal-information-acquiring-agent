@@ -1,0 +1,58 @@
+{
+  "task": "transcribe",
+  "language": "English",
+  "duration": 9.754999808,
+  "text": " The largest eigenvalue of this operator on a Hilbert space controls how quickly the system relaxes, and the Schwarzschild radius sets the horizon scale.",
+  "segments": [
+    {
+      "id": 0,
+      "seek": 0,
+      "start": 0,
+      "end": 8.88,
+      "text": " The largest eigenvalue of this operator on a Hilbert space controls how quickly the system relaxes, and the Schwarzschild radius sets the horizon scale.",
+      "tokens": [
+        50365,
+        440,
+        6443,
+        10446,
+        29155,
+        295,
+        341,
+        12973,
+        322,
+        257,
+        19914,
+        4290,
+        1901,
+        9003,
+        577,
+        2661,
+        264,
+        1185,
+        5789,
+        279,
+        11,
+        293,
+        264,
+        2065,
+        31991,
+        6145,
+        793,
+        15845,
+        6352,
+        264,
+        18046,
+        4373,
+        13,
+        50809
+      ],
+      "temperature": 0,
+      "avg_logprob": -0.12133759,
+      "compression_ratio": 1.2644628,
+      "no_speech_prob": 0
+    }
+  ],
+  "x_groq": {
+    "id": "req_FIXTURE"
+  }
+}

@@ -72,6 +72,13 @@ export const KIND_LABELS = {
   paper: "Research paper", repo: "Repository", news: "News", article: "Article", post: "Discussion",
   release: "Release", opportunity: "Opportunity", announcement: "Announcement",
 };
+// "Started from a paper", "Started from an article": the line under a discussion's title.
+const DISCUSSION_FROM = { paper: "a paper", repo: "a repository", news: "a news story", article: "an article", post: "a discussion thread", release: "a release",
+  opportunity: "an opportunity", announcement: "an announcement" };
+export function startedFrom(kind) {
+  return `Started from ${DISCUSSION_FROM[kind] || "an item"}`;
+}
+
 // Plural names for filter chips and facets.
 export const KIND_SHORT = {
   paper: "Papers", repo: "Code", news: "News", article: "Articles", post: "Discussions",

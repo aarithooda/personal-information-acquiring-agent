@@ -317,4 +317,123 @@ MIGRATIONS = [
     """
     CREATE INDEX idx_items_source ON items(source_id);
     """,
+    # v3: Discussions (docs/discussions/SPEC.md 5.3). All of its tables at once, so later milestones need no migration.
+    """
+    CREATE TABLE discussions (
+        id              INTEGER PRIMARY KEY,
+        title           TEXT NOT NULL,
+        title_source    TEXT NOT NULL DEFAULT 'anchor' CHECK (title_source IN ('anchor','model','owner')),
+        origin          TEXT NOT NULL CHECK (origin IN ('item','curiosity')),
+        item_id         INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        origin_ref      TEXT NOT NULL DEFAULT '',          -- future: Curiosity entry id
+        anchor          TEXT NOT NULL,                     -- JSON snapshot: title, kind, url, source, published_at, summary
+        status          TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','archived')),
+        speak           INTEGER,                           -- NULL = follow the Settings default
+        summary         TEXT NOT NULL DEFAULT '',          -- rolling summary of messages up to summary_upto
+        summary_upto    INTEGER NOT NULL DEFAULT 0,        -- discussion_messages.id
+        learned_upto    INTEGER NOT NULL DEFAULT 0,        -- last message considered by learning extraction
+        message_count   INTEGER NOT NULL DEFAULT 0,
+        created_at      TEXT NOT NULL,
+        last_message_at TEXT NOT NULL
+    );
+    CREATE INDEX idx_discussions_item ON discussions(item_id);
+    CREATE INDEX idx_discussions_recent ON discussions(status, last_message_at);
+
+    CREATE TABLE discussion_messages (
+        id             INTEGER PRIMARY KEY,
+        discussion_id  INTEGER NOT NULL REFERENCES discussions(id) ON DELETE CASCADE,
+        role           TEXT NOT NULL CHECK (role IN ('owner','assistant')),
+        content        TEXT NOT NULL,
+        input_mode     TEXT NOT NULL DEFAULT 'text' CHECK (input_mode IN ('text','voice')),
+        status         TEXT NOT NULL DEFAULT 'complete' CHECK (status IN ('complete','interrupted','failed')),
+        retrieval      TEXT NOT NULL DEFAULT '{}',          -- JSON: route decision, queries, per-adapter counts and errors
+        error          TEXT,
+        model          TEXT NOT NULL DEFAULT '',
+        prompt_version TEXT NOT NULL DEFAULT '',
+        created_at     TEXT NOT NULL
+    );
+    CREATE INDEX idx_messages_discussion ON discussion_messages(discussion_id, id);
+
+    CREATE TABLE discussion_sources (
+        id               INTEGER PRIMARY KEY,
+        discussion_id    INTEGER NOT NULL REFERENCES discussions(id) ON DELETE CASCADE,
+        ordinal          INTEGER NOT NULL,                  -- the [n] shown to the owner; stable within the discussion
+        kind             TEXT NOT NULL CHECK (kind IN ('anchor','library','arxiv','openalex','semantic_scholar','wikipedia','web')),
+        item_id          INTEGER REFERENCES items(id) ON DELETE SET NULL,
+        url              TEXT NOT NULL,                     -- canonical (pia.normalize)
+        title            TEXT NOT NULL,
+        authors          TEXT NOT NULL DEFAULT '',
+        venue            TEXT NOT NULL DEFAULT '',          -- journal, arXiv category, site name
+        published        TEXT NOT NULL DEFAULT '',          -- year or date as given
+        excerpt          TEXT NOT NULL DEFAULT '',          -- the text actually given to the model (<= 2,000 chars)
+        first_message_id INTEGER REFERENCES discussion_messages(id) ON DELETE SET NULL,
+        opened_at        TEXT,
+        created_at       TEXT NOT NULL,
+        UNIQUE (discussion_id, url),
+        UNIQUE (discussion_id, ordinal)
+    );
+
+    CREATE TABLE message_citations (
+        message_id INTEGER NOT NULL REFERENCES discussion_messages(id) ON DELETE CASCADE,
+        source_id  INTEGER NOT NULL REFERENCES discussion_sources(id) ON DELETE CASCADE,
+        PRIMARY KEY (message_id, source_id)
+    );
+
+    CREATE TABLE learning_records (
+        discussion_id INTEGER PRIMARY KEY REFERENCES discussions(id) ON DELETE CASCADE,
+        content       TEXT NOT NULL,                        -- JSON, see SPEC 5.9
+        upto_message  INTEGER NOT NULL,
+        model         TEXT NOT NULL,
+        version       TEXT NOT NULL,
+        created_at    TEXT NOT NULL
+    );
+
+    CREATE TABLE concepts (
+        id         INTEGER PRIMARY KEY,
+        slug       TEXT NOT NULL UNIQUE,
+        name       TEXT NOT NULL,
+        topic_id   INTEGER REFERENCES topics(id) ON DELETE SET NULL,   -- link to the existing taxonomy when one matches
+        override   TEXT CHECK (override IN ('understood','not_understood')),  -- the owner's correction wins
+        hidden     INTEGER NOT NULL DEFAULT 0,              -- the owner removed it; never shown or used again
+        created_at TEXT NOT NULL
+    );
+
+    CREATE TABLE concept_events (
+        id            INTEGER PRIMARY KEY,
+        concept_id    INTEGER NOT NULL REFERENCES concepts(id) ON DELETE CASCADE,
+        kind          TEXT NOT NULL CHECK (kind IN ('encountered','read','discussed','asked','understood','misconception','connected','resource_opened')),
+        discussion_id INTEGER REFERENCES discussions(id) ON DELETE CASCADE,
+        message_id    INTEGER REFERENCES discussion_messages(id) ON DELETE CASCADE,
+        item_id       INTEGER REFERENCES items(id) ON DELETE CASCADE,
+        other_concept INTEGER REFERENCES concepts(id) ON DELETE CASCADE,  -- for 'connected'
+        note          TEXT NOT NULL DEFAULT '',             -- the evidence in one sentence
+        created_at    TEXT NOT NULL,
+        removed_at    TEXT                                  -- the owner removed this piece of evidence
+    );
+    CREATE INDEX idx_concept_events_concept ON concept_events(concept_id, kind);
+
+    CREATE TABLE learning_item_events (                     -- item-level learning evidence, separate from items.read_at
+        id            INTEGER PRIMARY KEY,
+        item_id       INTEGER NOT NULL REFERENCES items(id) ON DELETE CASCADE,
+        kind          TEXT NOT NULL CHECK (kind IN ('read','discussed')),
+        seconds       INTEGER,                              -- 'read': reader time with text visible
+        discussion_id INTEGER REFERENCES discussions(id) ON DELETE CASCADE,  -- 'discussed': which discussion
+        created_at    TEXT NOT NULL,
+        removed_at    TEXT                                  -- the owner removed this piece of evidence
+    );
+    CREATE INDEX idx_learning_item_events_item ON learning_item_events(item_id, kind);
+
+    -- body = concatenated message text; maintained by pia.discuss.store on each saved message (not by triggers,
+    -- because it aggregates many rows). rowid = discussions.id.
+    CREATE VIRTUAL TABLE discussions_fts USING fts5(title, body, tokenize = 'porter unicode61');
+
+    ALTER TABLE llm_usage ADD COLUMN unit TEXT NOT NULL DEFAULT 'tokens';  -- tokens | seconds | characters | requests
+    ALTER TABLE llm_usage ADD COLUMN quantity REAL NOT NULL DEFAULT 0;     -- seconds of audio, characters spoken, searches
+    """,
+    # v4: a piece of concept evidence is dated by the message it points at, not by the day extraction ran (Discussions M9 follow-up to M8).
+    # Rows written by M8 before this change are corrected here; rows with no message (encountered, read) keep their own date.
+    """
+    UPDATE concept_events SET created_at = (SELECT m.created_at FROM discussion_messages m WHERE m.id = concept_events.message_id)
+     WHERE message_id IS NOT NULL;
+    """,
 ]

@@ -36,6 +36,8 @@ const PATHS = {
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   back: "M15 5l-7 7 7 7",
   refresh: "M20 11a8 8 0 1 0-2.3 6M20 5v6h-6",
+  mic: "M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM6 11a6 6 0 0 0 12 0M12 17v4",
+  discuss: "M4 5h16v11H9l-5 4zM8 9.5h8M8 12.5h5",
   eyeoff: "M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.3 7.6A16 16 0 0 0 2.5 12S6 18 12 18c1.3 0 2.5-.3 3.6-.7",
 };
 PATHS.article = PATHS.news;
@@ -217,8 +219,10 @@ export function Menu({ label, items, value, onSelect, after = [], className = ""
   return html`<div class=${"menu-wrap " + className} ref=${wrap} onKeyDown=${key}>
     <button class=${"btn small" + (active ? " on" : "")} ref=${button} aria-haspopup="menu" aria-expanded=${open} onClick=${() => setOpen(!open)}>${label}<${Icon} name="down" size=${14} /></button>
     ${open && html`<div class=${"menu" + (align === "left" ? " left" : "")} role="menu">
-      ${items.map((entry) => html`<button role="menuitemradio" aria-checked=${value === entry.value} title=${entry.hint || undefined} onClick=${() => choose(entry)}>
-        ${entry.label}${value === entry.value && html`<${Icon} name="check" size=${15} />`}</button>`)}
+      ${items.map((entry) => entry.action
+        ? html`<button role="menuitem" title=${entry.hint || undefined} onClick=${() => choose(entry)}>${entry.label}</button>`
+        : html`<button role="menuitemradio" aria-checked=${value === entry.value} title=${entry.hint || undefined} onClick=${() => choose(entry)}>
+          ${entry.label}${value === entry.value && html`<${Icon} name="check" size=${15} />`}</button>`)}
       ${after.length > 0 && html`<hr />${after.map((entry) => html`<button role="menuitem" onClick=${() => choose(entry)}>${entry.label}</button>`)}`}
     </div>`}
   </div>`;
@@ -255,7 +259,7 @@ export function Toasts() {
   useEffect(() => {
     pushToast = (entry) => {
       setList((current) => [...current.slice(-1), entry]);
-      setTimeout(() => setList((current) => current.filter((t) => t.id !== entry.id)), entry.undo ? 6000 : entry.error ? 6000 : 3000);
+      setTimeout(() => setList((current) => current.filter((t) => t.id !== entry.id)), entry.ms || (entry.undo ? 6000 : entry.error ? 6000 : 3000));
     };
   }, []);
   return html`<div class="toasts" role="status" aria-live="polite">
@@ -537,7 +541,7 @@ export function NotificationsDrawer({ onClose, refreshBoot }) {
 export const SHORTCUTS = [
   ["/  or  Ctrl K", "Search and go"], ["G then T, S, O, L, I", "Today, Spaces, Opportunities, Library, Interests"], ["J  /  K", "Next and previous item (also inside the reader)"],
   ["O  or  Enter", "Open the selected item"], ["S", "Save or unsave"], ["E", "Mark read or unread"], ["X", "Dismiss"], ["V", "Open the original in a new tab"],
-  ["F", "Focus mode in the reader"], ["Esc", "Close the reader, drawer or search"], ["?", "Show these shortcuts"],
+  ["F", "Focus mode in the reader"], ["D", "Discuss the open item (resumes the latest discussion, if there is one)"], ["Esc", "Close the reader, drawer or search"], ["?", "Show these shortcuts"],
 ];
 
 export function ShortcutTable() {

@@ -1,0 +1,21 @@
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"role": "assistant", "content": ""}, "logprobs": null, "finish_reason": null}], "x_groq": {"id": "req_FIXTURE", "seed": 1871897447}}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"reasoning": "Answer", "channel": "analysis"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"reasoning": ":", "channel": "analysis"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"reasoning": " eigen", "channel": "analysis"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"reasoning": "value", "channel": "analysis"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"reasoning": " is", "channel": "analysis"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"content": "v"}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {"content": ")."}, "logprobs": null, "finish_reason": null}]}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [{"index": 0, "delta": {}, "logprobs": null, "finish_reason": "stop"}], "x_groq": {"id": "req_FIXTURE", "usage": {"queue_time": 0.158743612, "prompt_tokens": 82, "prompt_time": 0.003792358, "completion_tokens": 73, "completion_time": 0.157847548, "total_tokens": 155, "total_time": 0.161639906, "completion_tokens_details": {"reasoning_tokens": 10}}}, "usage": {"queue_time": 0.158743612, "prompt_tokens": 82, "prompt_time": 0.003792358, "completion_tokens": 73, "completion_time": 0.157847548, "total_tokens": 155, "total_time": 0.161639906, "completion_tokens_details": {"reasoning_tokens": 10}}}
+
+data: {"id": "chatcmpl-FIXTURE", "object": "chat.completion.chunk", "created": 1795099671, "model": "openai/gpt-oss-120b", "system_fingerprint": "fp_27194a498a", "choices": [], "usage": {"queue_time": 0.158743612, "prompt_tokens": 82, "prompt_time": 0.003792358, "completion_tokens": 73, "completion_time": 0.157847548, "total_tokens": 155, "total_time": 0.161639906, "completion_tokens_details": {"reasoning_tokens": 10}}, "service_tier": "on_demand"}
+
+data: [DONE]

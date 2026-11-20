@@ -1,0 +1,533 @@
+{
+  "meta": {
+    "notice": "No API key, so this request shares one free daily budget ($0.10) with everyone on your network's IP address. Get a free key with its own $1/day at https://openalex.org/settings/api and add api_key=YOUR_KEY to your requests. An AI agent can get one for its user in one call: POST https://api.openalex.org/api-keys with {\"email\": \"<your user's email>\"}; we email them a link, and the key works once they click it. Docs for agents: https://help.openalex.org/llms.txt",
+    "count": 49941,
+    "page": 1,
+    "per_page": 3,
+    "cost_usd": 0.001
+  },
+  "results": [
+    {
+      "id": "https://openalex.org/W3034487792",
+      "doi": "https://doi.org/10.1103/revmodphys.93.035002",
+      "title": "The entropy of Hawking radiation",
+      "publication_year": 2021,
+      "publication_date": "2021-07-21",
+      "primary_location": {
+        "id": "doi:10.1103/revmodphys.93.035002",
+        "doi": "https://doi.org/10.1103/revmodphys.93.035002",
+        "is_oa": false,
+        "landing_page_url": "https://doi.org/10.1103/revmodphys.93.035002",
+        "pdf_url": null,
+        "source": {
+          "id": "https://openalex.org/S73260565",
+          "display_name": "Reviews of Modern Physics",
+          "issn_l": "0034-6861",
+          "issn": [
+            "0034-6861",
+            "1538-4527",
+            "1539-0756"
+          ],
+          "is_oa": false,
+          "is_in_doaj": false,
+          "is_core": true,
+          "listed_in": [
+            "cwts-core",
+            "dongbi-a",
+            "jufo-3",
+            "norway-2",
+            "poland-200",
+            "russia-white-list-1"
+          ],
+          "host_organization": "https://openalex.org/P4310320261",
+          "host_organization_name": "American Physical Society",
+          "host_organization_lineage": [
+            "https://openalex.org/P4310320261"
+          ],
+          "host_organization_lineage_names": [
+            "American Physical Society"
+          ],
+          "type": "journal"
+        },
+        "license": null,
+        "license_id": null,
+        "version": "publishedVersion",
+        "is_accepted": true,
+        "is_published": true,
+        "raw_source_name": "Reviews of Modern Physics",
+        "raw_type": "journal-article"
+      },
+      "cited_by_count": 1016,
+      "abstract_inverted_index": {
+        "In": [
+          0
+        ],
+        "this": [
+          1
+        ],
+        "review,": [
+          2
+        ],
+        "we": [
+          3
+        ],
+        "describe": [
+          4
+        ],
+        "recent": [
+          5
+        ],
+        "progress": [
+          6
+        ],
+        "on": [
+          7
+        ],
+        "the": [
+          8,
+          22,
+          30,
+          39,
+          48,
+          60
+        ],
+        "black": [
+          9,
+          67
+        ],
+        "hole": [
+          10,
+          68
+        ],
+        "information": [
+          11
+        ],
+        "problem": [
+          12
+        ],
+        "that": [
+          13
+        ],
+        "involves": [
+          14
+        ],
+        "a": [
+          15
+        ],
+        "new": [
+          16
+        ],
+        "understanding": [
+          17
+        ],
+        "of": [
+          18,
+          24,
+          50
+        ],
+        "how": [
+          19,
+          29
+        ],
+        "to": [
+          20,
+          46,
+          62
+        ],
+        "calculate": [
+          21
+        ],
+        "entropy": [
+          23,
+          49,
+          61
+        ],
+        "Hawking": [
+          25,
+          51
+        ],
+        "radiation.": [
+          26,
+          52
+        ],
+        "We": [
+          27
+        ],
+        "show": [
+          28
+        ],
+        "method": [
+          31
+        ],
+        "for": [
+          32,
+          59
+        ],
+        "computing": [
+          33
+        ],
+        "gravitational": [
+          34
+        ],
+        "fine-grained": [
+          35
+        ],
+        "entropy,": [
+          36
+        ],
+        "developed": [
+          37
+        ],
+        "over": [
+          38
+        ],
+        "past": [
+          40
+        ],
+        "15": [
+          41
+        ],
+        "years,": [
+          42
+        ],
+        "can": [
+          43
+        ],
+        "be": [
+          44,
+          63
+        ],
+        "extended": [
+          45
+        ],
+        "capture": [
+          47
+        ],
+        "This": [
+          53
+        ],
+        "technique": [
+          54
+        ],
+        "reveals": [
+          55
+        ],
+        "large": [
+          56
+        ],
+        "corrections": [
+          57
+        ],
+        "needed": [
+          58
+        ],
+        "consistent": [
+          64
+        ],
+        "with": [
+          65
+        ],
+        "unitary": [
+          66
+        ],
+        "evaporation.": [
+          69
+        ]
+      },
+      "authorships": [
+        {
+          "author": {
+            "id": "https://openalex.org/A5023504289",
+            "display_name": "Ahmed Almheiri",
+            "orcid": "https://orcid.org/0009-0000-0885-8480",
+            "observed_orcids": [
+              "https://orcid.org/0009-0000-0885-8480"
+            ]
+          },
+          "author_position": "first"
+        },
+        {
+          "author": {
+            "id": "https://openalex.org/A5026046877",
+            "display_name": "Thomas Hartman",
+            "orcid": "https://orcid.org/0000-0003-0454-5879",
+            "observed_orcids": [
+              "https://orcid.org/0000-0003-0454-5879"
+            ]
+          },
+          "author_position": "middle"
+        },
+        {
+          "author": {
+            "id": "https://openalex.org/A5064341086",
+            "display_name": "JUAN M. MALDACENA",
+            "orcid": "https://orcid.org/0000-0002-9127-1687",
+            "observed_orcids": [
+              "https://orcid.org/0000-0002-9127-1687"
+            ]
+          },
+          "author_position": "middle"
+        }
+      ]
+    },
+    {
+      "id": "https://openalex.org/W2130309361",
+      "doi": "https://doi.org/10.1103/physrevlett.85.5042",
+      "title": "Hawking Radiation As Tunneling",
+      "publication_year": 2000,
+      "publication_date": "2000-12-11",
+      "primary_location": {
+        "id": "doi:10.1103/physrevlett.85.5042",
+        "doi": "https://doi.org/10.1103/physrevlett.85.5042",
+        "is_oa": false,
+        "landing_page_url": "https://doi.org/10.1103/physrevlett.85.5042",
+        "pdf_url": null,
+        "source": {
+          "id": "https://openalex.org/S24807848",
+          "display_name": "Physical Review Letters",
+          "issn_l": "0031-9007",
+          "issn": [
+            "0031-9007",
+            "1079-7114",
+            "1092-0145"
+          ],
+          "is_oa": false,
+          "is_in_doaj": false,
+          "is_core": true,
+          "listed_in": [
+            "anvur-scientific",
+            "cwts-core",
+            "dongbi-a",
+            "jufo-3",
+            "ki-jl-2",
+            "medline",
+            "norway-2",
+            "poland-200",
+            "russia-white-list-1",
+            "vabb-shw"
+          ],
+          "host_organization": "https://openalex.org/P4310320261",
+          "host_organization_name": "American Physical Society",
+          "host_organization_lineage": [
+            "https://openalex.org/P4310320261"
+          ],
+          "host_organization_lineage_names": [
+            "American Physical Society"
+          ],
+          "type": "journal"
+        },
+        "license": null,
+        "license_id": null,
+        "version": "publishedVersion",
+        "is_accepted": true,
+        "is_published": true,
+        "raw_source_name": "Physical Review Letters",
+        "raw_type": "journal-article"
+      },
+      "cited_by_count": 2283,
+      "abstract_inverted_index": {
+        "We": [
+          0,
+          57
+        ],
+        "present": [
+          1
+        ],
+        "a": [
+          2,
+          11,
+          18,
+          70
+        ],
+        "short": [
+          3
+        ],
+        "and": [
+          4,
+          59
+        ],
+        "direct": [
+          5
+        ],
+        "derivation": [
+          6,
+          46
+        ],
+        "of": [
+          7,
+          24,
+          63,
+          66
+        ],
+        "Hawking": [
+          8,
+          42
+        ],
+        "radiation": [
+          9
+        ],
+        "as": [
+          10
+        ],
+        "tunneling": [
+          12
+        ],
+        "process,": [
+          13
+        ],
+        "based": [
+          14
+        ],
+        "on": [
+          15
+        ],
+        "particles": [
+          16,
+          68
+        ],
+        "in": [
+          17
+        ],
+        "dynamical": [
+          19
+        ],
+        "geometry.": [
+          20
+        ],
+        "The": [
+          21
+        ],
+        "imaginary": [
+          22
+        ],
+        "part": [
+          23
+        ],
+        "the": [
+          25,
+          28,
+          35,
+          41,
+          45,
+          50,
+          61
+        ],
+        "action": [
+          26
+        ],
+        "for": [
+          27,
+          38
+        ],
+        "classically": [
+          29
+        ],
+        "forbidden": [
+          30
+        ],
+        "process": [
+          31
+        ],
+        "is": [
+          32,
+          53
+        ],
+        "related": [
+          33
+        ],
+        "to": [
+          34
+        ],
+        "Boltzmann": [
+          36
+        ],
+        "factor": [
+          37
+        ],
+        "emission": [
+          39,
+          65
+        ],
+        "at": [
+          40
+        ],
+        "temperature.": [
+          43
+        ],
+        "Because": [
+          44
+        ],
+        "respects": [
+          47
+        ],
+        "conservation": [
+          48
+        ],
+        "laws,": [
+          49
+        ],
+        "exact": [
+          51
+        ],
+        "spectrum": [
+          52
+        ],
+        "not": [
+          54
+        ],
+        "precisely": [
+          55
+        ],
+        "thermal.": [
+          56
+        ],
+        "compare": [
+          58
+        ],
+        "contrast": [
+          60
+        ],
+        "problem": [
+          62
+        ],
+        "spontaneous": [
+          64
+        ],
+        "charged": [
+          67,
+          71
+        ],
+        "from": [
+          69
+        ],
+        "conductor.": [
+          72
+        ]
+      },
+      "authorships": [
+        {
+          "author": {
+            "id": "https://openalex.org/A5034573301",
+            "display_name": "Maulik Parikh",
+            "orcid": "https://orcid.org/0000-0001-7415-5855",
+            "observed_orcids": [
+              "https://orcid.org/0000-0001-7415-5855"
+            ]
+          },
+          "author_position": "first"
+        },
+        {
+          "author": {
+            "id": "https://openalex.org/A5091196459",
+            "display_name": "Frank A. Wilczek",
+            "orcid": "https://orcid.org/0000-0002-6489-6155",
+            "observed_orcids": [
+              "https://orcid.org/0000-0002-6489-6155"
+            ]
+          },
+          "author_position": "last"
+        }
+      ]
+    }
+  ]
+}

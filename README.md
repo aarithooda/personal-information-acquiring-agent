@@ -4,8 +4,9 @@ PIA is a personal information intelligence platform. It runs continuously, acqui
 fields you care about, judges what matters, learns your interests, and brings the result to you: a web app with
 a Home page, a space per field, an opportunities tracker, and notifications on your desktop.
 
-It is not a news aggregator, an RSS reader or a chatbot. You do not ask it questions; it works in the background
-and you read what it found.
+It is not a news aggregator, an RSS reader or a general-purpose chatbot. It works in the background and you read
+what it found; when something makes you curious you can **talk it through** (Discussions, below), but there is no
+blank chat box: every conversation starts from something PIA found.
 
 > **Status.** A working first release that runs on your own computer: `pia serve`. Cloud hosting is designed and
 > packaged (a container) but **not deployed**; Gmail and the Windows companion are implemented and tested but
@@ -31,6 +32,15 @@ and you read what it found.
 - **Notifications**: three levels (Interesting, Important, Critical) with thresholds, daily caps and quiet hours,
   delivered to Windows by a small companion script.
 - **Search** across everything acquired.
+- **Discussions**: press Discuss on any item to talk it through with a knowledgeable partner that explains,
+  challenges and goes deeper. Replies stream and can be stopped; PIA looks things up only when it helps (your
+  library, arXiv, OpenAlex, and the open web for what is current) and cites only sources it holds, each checked against
+  the source's text. Optional tap-to-talk voice (the transcript is shown for you to check before it is sent) and
+  spoken replies (Groq's voice, with your browser's voice as the fallback). Every discussion is saved and found again
+  under Library, Discussions; you can ask for a learning record, and **Interests, Learning** shows what PIA believes
+  you have explored and understood, with evidence you can correct, remove or pause. Deleting a discussion asks first
+  and says what learning it will also delete. Needs `GROQ_API_KEY`; see [docs/discussions/SPEC.md](docs/discussions/SPEC.md)
+  and [operations](docs/platform/OPERATIONS.md#discussions).
 
 ## Quickstart
 
@@ -90,7 +100,7 @@ The platform keeps its data in `data/platform.db` (`--data` or `PIA_DATA` to cha
 | `config/models.toml` | Which model does which job, budgets, and prices for the cost meter | yes |
 | `config/personal.toml` | Your starting profile | **no** (git-ignored) |
 | `config/interests.toml` | Your written taste; read only by v1 and by Jev when it is switched on | **no** (git-ignored) |
-| `.env` | API keys. Only `GROQ_API_KEY` is used | **no** (git-ignored) |
+| `.env` | API keys. `GROQ_API_KEY` is the only one PIA needs; `OPENALEX_API_KEY` and `S2_API_KEY` are optional (Discussions' paper search) | **no** (git-ignored) |
 
 A catalogue entry looks like this. Day to day you add sources in the app (Sources, Add a source) instead:
 
@@ -117,7 +127,8 @@ sources -> acquire -> classify -> assess -> rank -> relate -> notify
 Deterministic code does everything it can: deduplication by canonical URL, sorting items into spaces, matching
 topics, popularity percentiles, finding related items, and ranking. Models are called in three places only:
 a batched assessment of new items (`openai/gpt-oss-20b` on Groq), full briefs and opportunity extraction
-(`openai/gpt-oss-120b`), and evaluating suggested sources. Every call is metered; the System page shows the cost,
+(`openai/gpt-oss-120b`), and evaluating suggested sources; Discussions add replies, small routing jobs, citation checks,
+learning notes, optional records, web search and speech, all on Groq. Every call is metered; the System page shows the cost,
 and a daily budget stops model calls when reached.
 
 **Groq is the only external model provider PIA uses.** Jev (TypeSafe's decision model) is still integrated, as
@@ -143,6 +154,10 @@ Status: [what remains and who it waits on](docs/platform/ROADMAP.md), and
   - **Sent to Jev (TypeSafe):** nothing. Jev is switched off. If you ever switch it on (`[providers] jev = true`,
     plus a key and `config/interests.toml`), it would receive the item (source type, title, up to 500 characters
     of text) and the slices of that profile its questions point at, not your name.
+  - **Discussions** also send Groq the conversation, the article text and any sources found; search queries go to
+    arXiv, OpenAlex and Groq's web search (never your name or university: queries containing a private term from your
+    git-ignored profile are dropped); audio goes to Groq for transcription only and is never stored (only the
+    transcript is). The learning picture never leaves this computer except as a short slice inside a prompt.
   - Check each vendor's current data-handling terms before sending anything you consider sensitive.
 - **Fetching pages** goes through one guarded fetcher: public addresses only, redirects re-checked, size and time
   capped, robots.txt honoured. Full text is shown in full only for open-access papers; otherwise an excerpt.
@@ -156,13 +171,16 @@ Status: [what remains and who it waits on](docs/platform/ROADMAP.md), and
 pytest
 ```
 
-868 tests, no network (a guard makes any real connection fail), no API keys. GitHub Actions runs them on every
+1287 tests, no network (a guard makes any real connection fail), no API keys. GitHub Actions runs them on every
 pull request to `main`, on Ubuntu and Windows. They cover acquisition and
 failure handling, deduplication, migrations, ranking, personalisation, state transitions, opportunity extraction
 and deadlines, notifications, the API, authentication, the guarded fetcher, and the browser-side logic (with Node).
 
 ## Limitations
 
+- Discussions are built and tested but **not yet signed off by the owner**: Groq's voice has never been heard (its terms
+  must be accepted once in the Groq console), the real-voice accuracy checks and the 10-minute voice trial are pending,
+  and on Groq's free tier long discussions, web search and spoken replies are rationed (see OPERATIONS.md).
 - Not deployed to the cloud yet, so acquisition stops when this computer is off.
 - No source for university announcements yet: the institute's website could not be reached for verification. Mail
   integration or a page address you supply will fill this.

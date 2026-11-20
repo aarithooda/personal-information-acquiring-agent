@@ -108,3 +108,93 @@ def assess_everything(significance=3, domain="ai", kind="article", topics=(), en
 
 def days(n: float) -> timedelta:
     return timedelta(days=n)
+
+
+class Wait:
+    """A ScriptedChat step: the provider asked us to wait `seconds` (the client reports it through on_wait)."""
+
+    def __init__(self, seconds: float):
+        self.seconds = seconds
+
+
+class Break:
+    """A ScriptedChat script that delivers `deltas` and then breaks mid-stream, like a dropped connection."""
+
+    def __init__(self, *deltas: str, message: str = "the connection to Groq broke mid-reply"):
+        self.deltas, self.message = deltas, message
+
+
+class ScriptedChat:
+    """A fake ChatModel. Each call to stream_chat consumes one script (the last one repeats):
+      * a string        -> streamed as small fragments
+      * a list          -> its items in order: strings are deltas, Wait(n) calls on_wait(n), callables run (a hook for
+                           tests that need to act mid-stream), Exceptions are raised
+      * a Break         -> deltas, then LLMUnavailable carrying the partial text
+      * an Exception    -> raised before the first byte
+    Every request is kept in `calls`. Usage is reported only when a stream finishes, as Groq does."""
+
+    def __init__(self, *scripts):
+        self.scripts = list(scripts) or ["A reply."]
+        self.calls: list[dict] = []
+        self.last_usage = None
+        self.last_finish_reason = None
+
+    def stream_chat(self, **kwargs):
+        from pia.llm.client import LLMUnavailable
+
+        self.calls.append(kwargs)
+        self.last_usage = None
+        script = self.scripts.pop(0) if len(self.scripts) > 1 else self.scripts[0]
+        if callable(script) and not isinstance(script, (Break, Wait)):
+            script = script(kwargs)
+        if isinstance(script, Exception):
+            raise script
+        if isinstance(script, str):
+            script = [script[i:i + 6] for i in range(0, len(script), 6)]
+        if isinstance(script, Break):
+            partial = ""
+            for delta in script.deltas:
+                partial += delta
+                yield delta
+            failure = LLMUnavailable(script.message)
+            failure.partial = partial
+            raise failure
+        for step in script:
+            if isinstance(step, Wait):
+                if kwargs.get("on_wait"):
+                    kwargs["on_wait"](step.seconds)
+            elif isinstance(step, Exception):
+                raise step
+            elif callable(step):
+                step()
+            else:
+                yield step
+        self.last_usage = {"input_tokens": 100, "output_tokens": 50}
+        self.last_finish_reason = "stop"
+
+
+class ScriptedSpeech:
+    """A fake `SpeechModel`. Each `transcribe` call consumes one response (the last repeats): {"text", "seconds"} or an exception. Every request
+    is kept in `calls` (the audio bytes included, so a test can check what was sent)."""
+
+    def __init__(self, *responses):
+        self.responses = list(responses) or [{"text": "Why does the temperature go up as the hole shrinks?", "seconds": 4.2}]
+        self.calls: list[dict] = []
+        self.speak_responses: list = [b"RIFF....WAVEfake-audio"]  # set to change what `speak` returns (bytes, a callable or an exception)
+        self.speak_calls: list[dict] = []
+
+    def transcribe(self, **kwargs):
+        self.calls.append(kwargs)
+        response = self.responses.pop(0) if len(self.responses) > 1 else self.responses[0]
+        if isinstance(response, Exception):
+            raise response
+        return response(kwargs) if callable(response) else response
+
+    def speak(self, **kwargs):
+        """A fake `SpeechModel.speak`: consumes one of `speak_responses` (the last repeats): WAV bytes, a callable or an exception; defaults to a few bytes of fake audio."""
+        self.speak_calls.append(kwargs)
+        pool = self.speak_responses
+        response = pool.pop(0) if len(pool) > 1 else pool[0]
+        if isinstance(response, Exception):
+            raise response
+        return response(kwargs) if callable(response) else response

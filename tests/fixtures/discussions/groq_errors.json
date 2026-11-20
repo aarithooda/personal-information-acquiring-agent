@@ -1,0 +1,42 @@
+{
+  "bad_request_400": {
+    "error": {
+      "message": "'messages' : value must be an array",
+      "type": "invalid_request_error"
+    }
+  },
+  "bad_enum_400": {
+    "error": {
+      "message": "'reasoning_effort' : value is not one of the allowed values ['none','default','minimal','low','medium','high','xhigh','max']",
+      "type": "invalid_request_error"
+    }
+  },
+  "tpm_429": {
+    "error": {
+      "message": "Rate limit reached for model `openai/gpt-oss-120b` in organization `org_REDACTED` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Used 6961, Requested 7252. Please try again in 46.5975s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "type": "tokens",
+      "code": "rate_limit_exceeded"
+    }
+  },
+  "request_too_large_413": {
+    "error": {
+      "message": "Request too large for model `openai/gpt-oss-120b` in organization `org_REDACTED` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 14109, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing",
+      "type": "tokens",
+      "code": "rate_limit_exceeded"
+    }
+  },
+  "model_not_found_404": {
+    "error": {
+      "message": "The model `no-such-model` does not exist or you do not have access to it. Please pass the full model_id including any prefixes.",
+      "type": "invalid_request_error",
+      "code": "model_not_found"
+    }
+  },
+  "speech_terms_required_400": {
+    "error": {
+      "message": "The model `canopylabs/orpheus-v1-english` requires terms acceptance. Please have the org admin accept the terms at https://console.groq.com/playground?model=canopylabs%2Forpheus-v1-english",
+      "type": "invalid_request_error",
+      "code": "model_terms_required"
+    }
+  }
+}

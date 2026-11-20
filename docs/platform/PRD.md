@@ -4,7 +4,8 @@ PIA (Personal Information Acquiring Agent) is a continuously operating, personal
 platform for one person. It discovers, acquires, evaluates, organises and presents developments across the
 owner's interest domains, learns what they care about, and proactively tells them when something matters.
 
-It is **not** a generic news aggregator, an RSS reader, or a chatbot.
+It is **not** a generic news aggregator, an RSS reader, or a general-purpose chatbot. It does let the owner talk an item
+through (see Discussions, section 2).
 
 Status key used throughout: **[A]** agreed requirement (from the owner's brief), **[P]** proposed implementation
 choice (made by engineering, changeable), **[Q]** open question for the owner, **[D]** deferred.
@@ -61,6 +62,23 @@ excerpts only, with the original always linked.
 [P] arXiv papers: abstract and metadata from the API, full text from arXiv's own HTML rendering when it exists.
 Other pages: fetched on demand through a guarded fetcher (no private addresses, robots.txt respected, size and
 time caps), kept as a private analysis cache and shown only as a short excerpt beside the brief.
+
+### Discussions
+[A] Conversation exists only as **Discussions anchored to an item PIA found** (a Curiosity Feed entry later): the owner
+reads something, becomes curious, and talks it through with a knowledgeable partner that explains, challenges, goes
+deeper, finds real sources and remembers what the owner has explored. There is no blank chat box. Every discussion
+is saved and can be resumed; the Library lists them. Full requirements, design and build record:
+[docs/discussions/SPEC.md](../discussions/SPEC.md).
+[P] Text and tap-to-talk voice in one conversation system; a reply is streamed and can be stopped. PIA decides per
+message whether to look something up (the owner's library, arXiv and OpenAlex, and Groq web search for what is
+current) and cites only sources it actually holds; each citation is checked against the source's text and unsupported
+ones are removed. Optional **learning records** are made only on request. An inspectable, correctable **Learning**
+view (Interests) records what the owner has met, read, discussed and understood, with evidence, and can be paused.
+Reading is credited only for 45 seconds of reader time; an item's read state is never changed by a discussion.
+Deleting a discussion needs an explicit confirmation that says what learning it also removes.
+[P] Starting a discussion gives the item's topics one small feed signal (like a save); tangents never change the feed.
+[P] Cost is bounded by configuration: its own web-search and speech daily caps, a per-turn context budget, and the
+shared daily model budget. Audio is never stored.
 
 ### Search
 [A] Browse, search, filter, save and explore what has been acquired.
@@ -152,7 +170,13 @@ degrades to deterministic operation with no keys at all.
 
 ## 9. Explicitly out of scope
 
-[A] No general-purpose chatbot, no conversational follow-up Q&A, no on-demand research agent.
+[A] **No general-purpose chatbot.** Conversation exists only as Discussions anchored to items PIA found (and later
+Curiosity entries); there is no blank chat entry point and no standalone assistant. *(Amended with the Discussions
+feature, 2026-11. This section previously also excluded conversational follow-up Q&A and an on-demand research agent;
+the owner has since asked for conversational exploration of items, and Discussions includes on-demand retrieval for
+the question being discussed. See [ARCHITECTURE.md](ARCHITECTURE.md) A16 to A25 and docs/discussions/SPEC.md.)*
+[A] Still out of scope: hands-free voice, sharing or exporting discussions, any model provider other than Groq, an
+autonomous research dossier.
 
 ## 10. Deferred
 

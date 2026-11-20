@@ -1,0 +1,39 @@
+{
+  "type": "standard",
+  "title": "Hawking radiation",
+  "displaytitle": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Hawking radiation</span></span>",
+  "namespace": {
+    "id": 0,
+    "text": ""
+  },
+  "wikibase_item": "Q497396",
+  "titles": {
+    "canonical": "Hawking_radiation",
+    "normalized": "Hawking radiation",
+    "display": "<span lang=\"en\" dir=\"ltr\"><span class=\"mw-page-title-main\">Hawking radiation</span></span>"
+  },
+  "pageid": 173724,
+  "lang": "en",
+  "dir": "ltr",
+  "revision": "1385061883",
+  "tid": "9b2953d0-ddf8-11f1-a7cc-683317e8c511",
+  "timestamp": "2026-11-11T17:52:05Z",
+  "description": "Hypothetical astrophysical effect",
+  "description_source": "local",
+  "content_urls": {
+    "desktop": {
+      "page": "https://en.wikipedia.org/wiki/Hawking_radiation",
+      "revisions": "https://en.wikipedia.org/wiki/Hawking_radiation?action=history",
+      "edit": "https://en.wikipedia.org/wiki/Hawking_radiation?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Hawking_radiation"
+    },
+    "mobile": {
+      "page": "https://en.wikipedia.org/wiki/Hawking_radiation",
+      "revisions": "https://en.wikipedia.org/wiki/Special:History/Hawking_radiation",
+      "edit": "https://en.wikipedia.org/wiki/Hawking_radiation?action=edit",
+      "talk": "https://en.wikipedia.org/wiki/Talk:Hawking_radiation"
+    }
+  },
+  "extract": "Hawking radiation is radiation released outside a black hole's event horizon due to quantum effects according to a model developed by Stephen Hawking in 1974. This black-body radiation was not predicted by previous models which assumed that once electromagnetic radiation is inside the event horizon, it cannot escape. Hawking radiation is predicted to be extremely faint and is many orders of magnitude below the current best telescopes' detecting ability.",
+  "extract_html": "<p><b>Hawking radiation</b> is radiation released outside a black hole's event horizon due to quantum effects according to a model developed by Stephen Hawking in 1974. This black-body radiation was not predicted by previous models which assumed that once electromagnetic radiation is inside the event horizon, it cannot escape. Hawking radiation is predicted to be extremely faint and is many orders of magnitude below the current best telescopes' detecting ability.</p>"
+}

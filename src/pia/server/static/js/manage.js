@@ -3,6 +3,8 @@ import { html, useEffect, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
 import { ChipGroup, Empty, ErrorNote, Icon, InlineConfirm, Segmented, ShortcutTable, Skeleton, Tabs, Toggle, applyTheme, go, hueStyle, toast, useLoad } from "./ui.js";
 import { buildRoute, bytes, dateTime, plural, timeAgo, usd } from "./util.js";
+import { LearningTab, PauseLearning } from "./learning.js";
+import { browserVoiceName, createBrowserVoice, playPreview, setBrowserVoiceName, stopPreview } from "./speak-ui.js";
 
 const fail = (error) => toast(error.message, { error: true });
 const group = (n) => Number(n || 0).toLocaleString("en-GB");
@@ -29,7 +31,7 @@ function RateRow({ topic, onRate, withMute = true, meta }) {
 }
 
 export function Interests({ refreshBoot, route }) {
-  const tab = ["rate", "learned"].includes(route.query.tab) ? route.query.tab : "weighting";
+  const tab = ["rate", "learned", "learning"].includes(route.query.tab) ? route.query.tab : "weighting";
   const { data, error, reload, patch } = useLoad(() => api.profile(), []);
   const [newTopic, setNewTopic] = useState("");
   const [space, setSpace] = useState(null);
@@ -77,7 +79,7 @@ export function Interests({ refreshBoot, route }) {
   const current = data.onboarding.find((entry) => entry.slug === (space || (data.onboarding[0] && data.onboarding[0].slug)));
 
   return html`<div class="page"><div class="settings-layout">
-    <${SubNav} label="Interests sections" path=${["interests"]} value=${tab} items=${[["weighting", "Weighting"], ["rate", "Rate topics"], ["learned", "Learned"]]} />
+    <${SubNav} label="Interests sections" path=${["interests"]} value=${tab} items=${[["weighting", "Weighting"], ["rate", "Rate topics"], ["learned", "Learned"], ["learning", "Learning"]]} />
     <div>
       <header class="page-head flush"><h1>Interests</h1><p>What PIA believes you care about. Every rating here changes ranking, the daily briefing and notifications from the next cycle.</p></header>
       ${tab === "weighting" && html`
@@ -97,8 +99,10 @@ export function Interests({ refreshBoot, route }) {
           <div>${current && current.topics.map((topic) => html`<${RateRow} key=${topic.id} topic=${topic} onRate=${rate} />`)}</div></section>
         ${data.suggested.length > 0 && html`<section class="panel"><h2>Noticed by PIA</h2><p class="hint">These keep appearing in what you receive. Rate one and it starts to count.</p>
           ${data.suggested.map((topic) => html`<${RateRow} key=${topic.id} topic=${topic} onRate=${rate} withMute=${false} meta=${plural(topic.item_count, "item") + (topic.domain ? `, ${topic.domain}` : "")} />`)}</section>`}`}
+      ${tab === "learning" && html`<${LearningTab} route=${route} />`}
       ${tab === "learned" && html`
         <section class="panel"><h2>Learned from what you do</h2><p class="hint">Saving, liking and opening nudge a topic up; dismissing and “not relevant” nudge it down. Learned values fade slowly and never override a rating you set.</p>
+          <p class="hint">Learned is what you seem to want to see more of; <a class="textlink" href="#/interests?tab=learning">Learning</a> is what you have explored and understood.</p>
           ${data.signals.length > 0 && html`<p class="hint">So far: ${data.signals.map((signal) => `${signal.n} ${SIGNAL_NAMES[signal.kind] || signal.kind}`).join(", ")}.</p>`}
           ${learned.length === 0 ? html`<${Empty} title="Nothing learned yet">This fills in as you read, save and dismiss.<//>`
             : learned.map((topic) => html`<div class="learned" key=${topic.id}><a href=${buildRoute(["topic", String(topic.id)])}>${topic.name}</a>
@@ -384,7 +388,80 @@ function AppearanceTab() {
   </div>`;
 }
 
-const TASKS = { assess: "Assessing new items", brief: "Writing briefs", extract: "Extracting opportunities", source_eval: "Evaluating sources", fit: "Personal-fit judgement (Jev)" };
+// The voice for spoken replies: PIA's own (Groq) voices or this browser's, with a sample to hear. Which of the browser's voices reads is kept on this device.
+function VoiceChoice({ data, save }) {
+  const [playing, setPlaying] = useState(false);
+  const [note, setNote] = useState(null);
+  const [name, setName] = useState(browserVoiceName());
+  const [voices, setVoices] = useState([]);
+  useEffect(() => {
+    const browser = createBrowserVoice();
+    const load = () => setVoices(browser.english());
+    load();
+    browser.ready().then(load);
+    return () => stopPreview();
+  }, []);
+  const groq = (data.voices && data.voices.groq) || [];
+  const preview = async () => {
+    if (playing) { stopPreview(); return; }
+    setNote(null); setPlaying(true);
+    const result = await playPreview(data.voice);
+    setPlaying(false);
+    if (!result.ok) setNote(result);
+  };
+  const chooseBrowser = (value) => { setName(value); setBrowserVoiceName(value); };
+  return html`<div>
+    <div class="form-row"><label for="voice-choice">Voice</label>
+      <select id="voice-choice" class="field" value=${data.voice} onChange=${(event) => { stopPreview(); setNote(null); save({ voice: event.target.value }); }}>
+        <optgroup label="PIA's voice (Groq)">${groq.map((voice) => html`<option value=${voice} selected=${data.voice === voice}>${voice[0].toUpperCase() + voice.slice(1)}</option>`)}</optgroup>
+        <option value="browser" selected=${data.voice === "browser"}>Browser voice</option>
+      </select></div>
+    ${data.voice === "browser" && html`<div class="form-row"><label for="browser-voice">This browser's voice</label>
+      <select id="browser-voice" class="field" value=${name} onChange=${(event) => chooseBrowser(event.target.value)}>
+        <option value="" selected=${name === ""}>${voices.some((voice) => voice.localService) ? "Automatic (an English voice on this device)" : "Automatic (none on this device)"}</option>
+        ${voices.map((voice) => html`<option value=${voice.name} selected=${name === voice.name}>${voice.name}${voice.localService ? "" : " (online)"}</option>`)}
+      </select></div>`}
+    <div class="voice-preview"><button class="btn small" type="button" onClick=${preview}>${playing ? "Stop" : "Preview"}</button>
+      <span class=${"note" + (note ? " bad" : "")} role="status">${note ? note.message : ""}</span></div>
+    ${data.voice !== "browser" && data.voices && data.voices.verified === false && html`<p class="hint">The names of PIA's voices come from Groq's documentation and have not been listened to yet. If one cannot be used, your browser's voice reads instead.</p>`}
+  </div>`;
+}
+
+// Settings > Discussions. Voice input, spoken replies and Pause learning (the same switch as Interests > Learning) are here.
+function DiscussionsTab() {
+  const { data, error, reload, patch } = useLoad(() => api.discussionSettings(), []);
+  if (error) return html`<${ErrorNote} message=${error} retry=${reload} />`;
+  if (!data) return html`<${Skeleton} rows=${3} />`;
+  const save = (change) => {
+    patch((current) => ({ ...current, ...change }));
+    api.saveDiscussionSettings(change).then((fresh) => patch(() => fresh), (failure) => { fail(failure); reload(); });
+  };
+  const usage = data.usage_today || {};
+  const minutes = Math.round((usage.transcribe_seconds || 0) / 6) / 10;
+  return html`<div>
+    <section class="panel"><h2>Talking to PIA</h2>
+      <${Toggle} checked=${data.auto_send_transcripts} onChange=${(value) => save({ auto_send_transcripts: value })} label="Send what I say without reviewing" />
+      <p class="hint">Off by default. With it off, what you say is typed into the message box so you can check and fix it before sending. Turn it on and the microphone button sends your words as soon as you stop. Recordings are sent to Groq to be turned into text and are never kept by PIA.</p></section>
+    <section class="panel"><h2>Spoken replies</h2>
+      <${Toggle} checked=${data.speak_default} onChange=${(value) => save({ speak_default: value })} label="Read replies aloud by default" />
+      <${VoiceChoice} data=${data} save=${save} />
+      <p class="hint">Each sentence is read as soon as it is written. PIA's own voice is used up to a daily allowance; after that, or if it is not available, your browser's voice reads the rest. Each discussion can turn spoken replies on or off in its margin. Esc or Stop silences the voice.</p></section>
+    <section class="panel"><h2>Learning</h2>
+      <${PauseLearning} paused=${data.learning_paused === true} onChange=${(value) => {
+        patch((current) => ({ ...current, learning_paused: value }));
+        api.setLearningPaused(value).then(() => toast(value ? "Learning paused." : "Learning resumed."), (failure) => { fail(failure); reload(); });
+      }} />
+      <p class="hint">What PIA has noticed, and the controls to correct it, are in <a class="textlink" href="#/interests?tab=learning">Interests > Learning</a>.</p></section>
+    <section class="panel"><h2>Today</h2>
+      <p class="summary-line">Voice today: <b>${usd(usage.speech_usd || 0)}</b> of ${usd(usage.speech_cap_usd || 0)}. Web searches today: <b>${usage.web_searches || 0}</b> of ${usage.web_cap || 0}.</p>
+      <p class="hint">Voice input today: ${minutes} minutes transcribed (${usd(usage.transcribe_usd || 0)}).</p></section>
+  </div>`;
+}
+
+export const TASKS = { assess: "Assessing new items", brief: "Writing briefs", extract: "Extracting opportunities", source_eval: "Evaluating sources", fit: "Personal-fit judgement (Jev)",
+  discuss: "Discussion replies", discuss_route: "Deciding whether to search", discuss_title: "Naming discussions", discuss_summary: "Summarising long discussions",
+  discuss_verify: "Checking citations", discuss_learn: "Noting what discussions covered", discuss_record: "Learning records", web_search: "Web search (Groq)",
+  transcribe: "Transcribing speech", speak: "Speaking replies" };
 
 function runSummary(stats) {
   const parts = [];
@@ -421,6 +498,7 @@ function SystemTab({ refreshBoot }) {
     <section class="panel"><h2>Models and cost</h2>
       <p class="hint">Estimated from token counts and the prices in config/models.toml. Deterministic steps (classification, ranking, linking related items) cost nothing. The agent stops calling models for the day at ${usd(data.budget.daily_usd)}.</p>
       <p class="summary-line">Today <b>${usd(usage.today_usd)}</b>. Last ${usage.days} days <b>${usd(usage.total_usd)}</b>. Model provider: <b>${data.jev ? "Groq, plus Jev for personal fit" : "Groq only"}</b>.</p>
+      ${data.discussions ? html`<p class="summary-line">Discussions today: web searches <b>${data.discussions.web_searches}</b> of ${data.discussions.web_cap}, spoken replies <b>${usd(data.discussions.speech_usd)}</b> of ${usd(data.discussions.speech_cap_usd)} (kept apart from the daily budget).</p>` : null}
       ${usage.by_task.length === 0 ? html`<p class="hint">No model has been called yet.</p>` : html`<div class="table-wrap" tabindex="0"><table class="grid"><thead><tr><th>Job</th><th>Model</th><th class="n">Calls</th><th class="n">Items</th><th class="n">Tokens in</th><th class="n">Tokens out</th><th class="n">Failed</th><th class="n">Cost</th></tr></thead><tbody>
         ${usage.by_task.map((row) => html`<tr><td>${row.task === "fit" && !data.jev ? "Personal fit (Jev): past calls, now switched off" : TASKS[row.task] || row.task}</td><td>${row.model}</td><td class="n">${row.calls}</td><td class="n">${row.items}</td>
           <td class="n">${group(row.input_tokens)}</td><td class="n">${group(row.output_tokens)}</td><td class="n">${row.failures}</td><td class="n">${usd(row.cost_usd)}</td></tr>`)}</tbody></table></div>`}</section>
@@ -428,8 +506,8 @@ function SystemTab({ refreshBoot }) {
 }
 
 export function Settings({ refreshBoot, route }) {
-  const tab = ["devices", "appearance", "system"].includes(route.query.tab) ? route.query.tab : "notifications";
-  const titles = { notifications: "Notifications", devices: "Devices", appearance: "Appearance", system: "System" };
+  const tab = ["devices", "appearance", "discussions", "system"].includes(route.query.tab) ? route.query.tab : "notifications";
+  const titles = { notifications: "Notifications", devices: "Devices", appearance: "Appearance", discussions: "Discussions", system: "System" };
   return html`<div class="page"><div class="settings-layout">
     <${SubNav} label="Settings sections" path=${["settings"]} value=${tab} phoneLinks=${true} items=${Object.entries(titles)} />
     <div>
@@ -437,6 +515,7 @@ export function Settings({ refreshBoot, route }) {
       ${tab === "notifications" && html`<${NotificationsTab} />`}
       ${tab === "devices" && html`<${DevicesTab} />`}
       ${tab === "appearance" && html`<${AppearanceTab} />`}
+      ${tab === "discussions" && html`<${DiscussionsTab} />`}
       ${tab === "system" && html`<${SystemTab} refreshBoot=${refreshBoot} />`}
     </div></div></div>`;
 }

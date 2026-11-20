@@ -1,7 +1,7 @@
 # Roadmap, status and handoff
 
 The handover document: what is done, how well it is verified, what remains and who it is waiting on.
-Updated 2026-11-16.
+Updated 2026-11-16; Discussions rows added 2026-11-20 (branch `feature/discussions`, not yet merged).
 
 The status of every requirement in the original brief, one by one, is in [COMPLETION.md](COMPLETION.md). This
 file works at the level of capabilities and of the work still to do.
@@ -42,9 +42,17 @@ Status words mean exactly this:
 | Container image | Implemented | `Dockerfile` written; **not built or run here** (Docker is not installed on the build machine) |
 | Cloud deployment | Blocked | `Dockerfile` and guide exist; deploying costs money and is the owner's decision |
 | Cost tracking | Tested | Per call, per task; daily budget enforced |
+| Discussions: conversation, streaming, stop and retry, Library, titles, long-discussion summaries | Tested | Automated tests; checked in a real browser on a scratch copy of the real database (1440 and 375 px, light and dark, keyboard only, axe-core clean); live Groq turns. Three long discussions (46, 55 and 62 messages) recalled their early facts through rolling summaries; the first run lost a dataset name, which led to a summary-prompt fix (SPEC, Build notes M10) |
+| Discussions: retrieval, citations and the citation support check (library, arXiv, OpenAlex, web search) | Tested, with stated limits | 20 retrieval questions across subjects were run live and every cited source was opened and judged (SPEC, Build notes M10): no fabricated source among 40 cited (one cited DOI does not resolve); unsupported claims and rendering defects found and fixed. The check reduces unsupported citations, it does not prove support. Semantic Scholar is implemented from documentation only (needs a key, never run live); Wikipedia is switched off; web search is rationed on the free tier |
+| Discussions: safe rendering and maths (KaTeX) | Tested | Node tests with hostile input; checked in the browser |
+| Discussions: learning context and Interests, Learning (dwell, concepts, corrections, pause) | Implemented, run live | Extraction run live on seeded and real discussions; `items.read_at` behaviour is pinned by tests and unchanged. Whether the concepts it notices are sensible on the owner's real reading is the owner's judgement |
+| Discussions: learning records | Implemented, run live | Records were made live in M9 and checked against their conversations; the owner's accuracy judgement is pending |
+| Discussions: voice input (Groq Whisper, tap to talk, review before send) | Partial | Latency, edge cases and the review flow measured with a fake microphone and synthetic speech in Chrome. **Real-voice accuracy, Edge and the owner's sign-off are pending** (SPEC 9.1) |
+| Discussions: spoken replies (Groq Orpheus, browser-voice fallback) | Partial | Everything except Groq's own voice is verified (sentence splitting, interruption, the cap, failure, slow-start and no-voice fallbacks) with the browser voice. **Groq's voice has never been called**: its terms must be accepted once in the Groq console. Latency, gaps and naturalness of that voice are pending the owner |
+| Discussions: accessibility, System page, documentation | Tested | axe-core 4.10.2 at 1440 and 375 px, light and dark, on every Discussions page, the delete dialog and a learning record: no violations after fixes; keyboard-only run; reduced motion honoured; System shows every Discussions job and today's web-search and speech use |
 | Continuous integration | Tested | `.github/workflows/tests.yml` runs the suite on every pull request targeting `main`: Ubuntu (Python 3.11, 3.12) and Windows (3.11), no secrets. Its first run found one environment-only failure (forced terminal colours in `--help` output), fixed in the workflow |
 
-Automated tests: 868, no network, no keys.
+Automated tests: 1287, no network, no keys (868 before Discussions).
 
 Before publication (2026-11-16) an audit checked every tracked file and every commit: no API key value or
 key-shaped string, no database or env file, no personal email, no machine path, and none of the private terms in
@@ -86,6 +94,10 @@ Decisions, configuration or credentials that only the owner can supply. Each has
 | Run `companion\install.ps1` once | Desktop notifications on sign-in | Notifications appear in the app only |
 | Choose hosting (OPERATIONS.md: about $3 to $6 a month) | Acquisition while the laptop is off; other devices | Runs on this computer |
 | Say whether the interface meets the bar for polish | A matter of the owner's judgement | Not reviewed |
+| **Discussions**: back up (`pia backup`), then start PIA from `feature/discussions` once. This migrates `data/platform.db` forward (migrations 3 and 4) and cannot be undone except from the backup | Nothing of Discussions has touched the real database yet; everything was verified on scratch copies | The real database stays at schema 2 |
+| **Discussions**: use it on the real database, in Chrome and Edge, light and dark, desktop and phone width (SPEC 3.5) | The release is accepted on the owner's machine and data, not only on a scratch copy | Not yet done |
+| **Discussions voice**: accept the Orpheus terms in the Groq console (one time); then run the SPEC 9.1 rows that need you (read the script in `tests/fixtures/voice_script.txt`, naturalness, Edge, headphones, a real 10-minute discussion) and sign off | Groq's voice has never been called; the real-voice accuracy and the sign-off are acceptance gates | Browser voice reads replies; tap-to-talk works |
+| **Discussions tier and keys**: decide whether to move Groq to the Developer tier (long discussions, web search and Groq voice are rationed on the free tier); optionally create free OpenAlex and Semantic Scholar keys; decide on Wikipedia (it needs a contact User-Agent) | Free-tier limits shape what Discussions can do in a day | Free-tier defaults (`config/models.toml`) |
 
 ### 2. Real-world validation still owed
 

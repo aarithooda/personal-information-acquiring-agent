@@ -23,6 +23,7 @@ SIGNALS = {
     "open": 0.04,
     "read": 0.02,
     "save": 0.22,
+    "discuss": 0.22,  # starting a discussion about an item: as strong as saving it, recorded once per discussion
     "unsave": -0.10,
     "like": 0.35,
     "useful": 0.28,

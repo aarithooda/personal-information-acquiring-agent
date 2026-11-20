@@ -1,7 +1,8 @@
 // The reader: one item in full, in a sheet over whatever page the owner was on. Each kind of item has its own facts.
 import { html, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
-import { ErrorNote, Icon, IconButton, MarginNote, Skeleton, itemHref, publishItem, readingContext, toast, useOverlay } from "./ui.js";
+import { createDwell } from "./dwell.js";
+import { ErrorNote, Icon, IconButton, Menu, MarginNote, Skeleton, go, itemHref, publishItem, readingContext, toast, useOverlay } from "./ui.js";
 import { KIND_LABELS, OPPORTUNITY_TYPES, TRACK_STATUSES, buildRoute, dueText, dueTone, fullDate, hostOf, reasons, safeUrl, timeAgo } from "./util.js";
 
 const RELATION = { same_story: "the same development, from another source", references: "cites or is cited by this", related: "related work" };
@@ -149,13 +150,27 @@ function Feedback({ item, onSend }) {
   </section>`;
 }
 
-export function ReaderSheet({ id, close, refreshBoot, route }) {
+const NO_MODEL = "Discussions needs a model, and none is configured. Add a Groq key to turn it on.";
+
+// Discuss: a plain button when the item has no discussion yet; otherwise a menu to resume one or start another.
+// Starting or resuming closes the reader and opens the discussion's own page. It never changes the item's read state.
+function DiscussControl({ enabled, existing, starting, onStart, onResume }) {
+  if (!enabled) return html`<button class="btn small" disabled title=${NO_MODEL} aria-label=${"Discuss. " + NO_MODEL}><${Icon} name="discuss" size=${15} />Discuss</button>`;
+  if (!existing.length) return html`<button class="btn small" disabled=${starting} onClick=${onStart} title="Talk this through (D)"><${Icon} name="discuss" size=${15} />${starting ? "Starting…" : "Discuss"}</button>`;
+  return html`<${Menu} label="Discuss" className="discuss-menu" items=${[
+    ...existing.map((entry) => ({ value: entry.id, label: `Resume: ${entry.title.length > 44 ? entry.title.slice(0, 43) + "…" : entry.title}  ·  ${timeAgo(entry.last_message_at)}`, action: true })),
+    { value: "new", label: "Start a new discussion", action: true }]} onSelect=${(value) => (value === "new" ? onStart() : onResume(value))} />`;
+}
+
+export function ReaderSheet({ id, close, refreshBoot, route, boot }) {
   const [item, setItem] = useState(null);
   const [error, setError] = useState(null);
   const [briefState, setBriefState] = useState("idle");  // idle | writing | failed
   const [briefError, setBriefError] = useState(null);
   const [readerBusy, setReaderBusy] = useState(false);
   const [focus, setFocus] = useState(false);
+  const [discussions, setDiscussions] = useState([]);
+  const [starting, setStarting] = useState(false);
   const box = useRef(null);
   const scroller = useRef(null);
   useOverlay("reader", close, box);
@@ -195,6 +210,53 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
     return () => { live = false; };
   }, [id]);
 
+  // Reader time for the learning record: counted only while text is showing and the tab is visible, and reported once (at least 45 s) when the
+  // reader closes, moves to another item or the page is hidden. It is evidence of reading for Interests > Learning and nothing else.
+  const dwell = useRef(null);
+  useEffect(() => {
+    const timer = createDwell({ now: () => performance.now(), send: (seconds) => api.dwell(id, seconds) });
+    dwell.current = timer;
+    const sync = () => { timer.setVisible(document.visibilityState !== "hidden"); if (document.visibilityState === "hidden") timer.flush(); };
+    sync();
+    const onHide = () => timer.flush();
+    document.addEventListener("visibilitychange", sync);
+    addEventListener("pagehide", onHide);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      removeEventListener("pagehide", onHide);
+      timer.flush(); timer.stop();
+      dwell.current = null;
+    };
+  }, [id]);
+  const readable = Boolean(item && item.id === id && ((item.brief && item.brief.summary) || item.summary || item.content || (item.reader && item.reader.status === "ok")));
+  useEffect(() => { if (dwell.current) dwell.current.setReadable(readable); }, [id, readable]);
+
+  const modelReady = Boolean(boot && boot.discussions && boot.discussions.enabled);
+  useEffect(() => {  // the discussions this item already has, for the Discuss menu
+    let live = true;
+    setDiscussions([]);
+    if (modelReady) api.itemDiscussions(id).then((result) => live && setDiscussions(result.discussions), () => {});
+    return () => { live = false; };
+  }, [id, modelReady]);
+  const resume = (discussionId) => go(["discuss", String(discussionId)]);
+  const startDiscussion = async () => {
+    if (starting) return;
+    setStarting(true);
+    try {
+      resume((await api.createDiscussion(id)).id);
+    } catch (failure) {
+      setStarting(false);
+      toast(failure.message, { error: true });
+    }
+  };
+  state.current.discuss = () => {
+    if (!modelReady || state.current.starting) return;
+    if (state.current.discussions.length) resume(state.current.discussions[0].id);
+    else startDiscussion();
+  };
+  state.current.discussions = discussions;
+  state.current.starting = starting;
+
   useEffect(() => {
     document.body.style.overflow = "hidden";
     box.current?.focus();
@@ -225,6 +287,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
       else if (event.key === "k") step(-1);
       else if (event.key === "f") setFocus((value) => !value);
       else if (!current) return;
+      else if (event.key === "d") state.current.discuss();
       else if (event.key === "s") state.current.change({ saved: !current.saved }, current.saved ? "Removed from Library" : "Saved to Library");
       else if (event.key === "v") { const url = safeUrl(current.url); if (url) window.open(url, "_blank", "noopener,noreferrer"); }
       else return;
@@ -283,6 +346,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
         ${item && html`
           <button class=${"btn small" + (item.saved ? " on" : "")} aria-pressed=${item.saved} onClick=${() => change({ saved: !item.saved }, item.saved ? "Removed from Library" : "Saved to Library")}>
             <${Icon} name="bookmark" size=${15} fill=${item.saved} />${item.saved ? "Saved" : "Save"}</button>
+          <${DiscussControl} enabled=${modelReady} existing=${discussions} starting=${starting} onStart=${startDiscussion} onResume=${resume} />
           <button class="btn small quiet wide-only" onClick=${() => change({ read: !item.read })}>${item.read ? "Mark unread" : "Mark read"}</button>
           <button class="btn small quiet wide-only" onClick=${() => change({ dismissed: !item.dismissed }, item.dismissed ? "Restored" : undefined)}>${item.dismissed ? "Restore" : "Dismiss"}</button>
           <${IconButton} icon="expand" label="Focus mode (F)" onClick=${() => setFocus(!focus)} pressed=${focus} className="wide-only" />

@@ -1,0 +1,46 @@
+{
+  "pages": [
+    {
+      "id": 173724,
+      "key": "Hawking_radiation",
+      "title": "Hawking radiation",
+      "excerpt": "<span class=\"searchmatch\">Hawking</span> <span class=\"searchmatch\">radiation</span> is <span class=\"searchmatch\">radiation</span> released outside a black hole&#039;s event horizon due to quantum effects according to a model developed by Stephen <span class=\"searchmatch\">Hawking</span>",
+      "matched_title": null,
+      "anchor": null,
+      "description": "Hypothetical astrophysical effect",
+      "thumbnail": null
+    },
+    {
+      "id": 19376148,
+      "key": "Stephen_Hawking",
+      "title": "Stephen Hawking",
+      "excerpt": "theoretical prediction that black holes emit <span class=\"searchmatch\">radiation</span>, often called <span class=\"searchmatch\">Hawking</span> <span class=\"searchmatch\">radiation</span>. Initially, <span class=\"searchmatch\">Hawking</span> <span class=\"searchmatch\">radiation</span> was controversial. By the late 1970s, and",
+      "matched_title": null,
+      "anchor": null,
+      "description": "English theoretical physicist (1942–2018)",
+      "thumbnail": {
+        "mimetype": "image/jpeg",
+        "width": 60,
+        "height": 86,
+        "duration": null,
+        "url": "//thumb.wikimedia.org/wikipedia/commons/thumb/e/eb/Stephen_Hawking.StarChild.jpg/60px-Stephen_Hawking.StarChild.jpg?utm_source=en.wikipedia.org&utm_campaign=rest&utm_content=thumbnail"
+      }
+    },
+    {
+      "id": 851008,
+      "key": "Black_hole_information_paradox",
+      "title": "Black hole information paradox",
+      "excerpt": "evaporates away entirely through <span class=\"searchmatch\">Hawking</span> <span class=\"searchmatch\">radiation</span>. <span class=\"searchmatch\">Hawking&#039;s</span> calculation suggests that the final state of <span class=\"searchmatch\">radiation</span> would retain information only about",
+      "matched_title": null,
+      "anchor": null,
+      "description": "Puzzle of disappearance of information in a black hole",
+      "thumbnail": {
+        "mimetype": "image/jpeg",
+        "width": 60,
+        "height": 60,
+        "duration": null,
+        "url": "//thumb.wikimedia.org/wikipedia/commons/thumb/4/4f/Black_hole_-_Messier_87_crop_max_res.jpg/60px-Black_hole_-_Messier_87_crop_max_res.jpg?utm_source=en.wikipedia.org&utm_campaign=rest&utm_content=thumbnail"
+      }
+    }
+  ]
+}

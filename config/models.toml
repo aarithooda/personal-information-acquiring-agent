@@ -16,12 +16,74 @@ assess = "openai/gpt-oss-20b"      # batched significance, topics and one-line s
 brief = "openai/gpt-oss-120b"      # the full structured explanation, written on demand
 extract = "openai/gpt-oss-120b"    # opportunity fields (deadline, eligibility, ...)
 source_eval = "openai/gpt-oss-120b"
+discuss = "openai/gpt-oss-120b"    # the conversation itself in Discussions (streamed)
+discuss_route = "openai/gpt-oss-20b"    # small, fast Discussions jobs: deciding whether to search (and what for), and titles
+discuss_summary = "openai/gpt-oss-20b"  # the rolling summary that keeps long discussions in reach
+discuss_verify = "openai/gpt-oss-120b"  # checks that each cited source supports the sentence that cites it
+discuss_learn = "openai/gpt-oss-120b"   # after a discussion has been idle: which concepts it touched and what the owner showed (Interests > Learning)
+discuss_record = "openai/gpt-oss-120b"  # a learning record, written only when the owner asks for one (Discussions)
+web_search = "openai/gpt-oss-20b"       # Groq's browser_search tool: names candidate pages for questions about what is current
+transcribe = "whisper-large-v3-turbo"   # speech to text for voice input in Discussions (audio is sent to Groq and never stored by PIA)
+speak = "canopylabs/orpheus-v1-english"  # text to speech for spoken replies in Discussions (a Groq Preview model; needs its terms accepted once in the Groq console)
 
 [budget]
 assess_items_per_cycle = 160       # at most this many items are sent for assessment in one worker cycle
 briefs_per_cycle = 12              # briefs written ahead of time for the top of Home
 fit_items_per_cycle = 30           # only used if [providers] jev = true: shortlist size for the Jev personal-fit judgement
 daily_usd = 1.00                   # the worker stops calling models for the day once estimated spend reaches this
+
+[discuss]
+# Limits for Discussions (docs/discussions/SPEC.md). The defaults are sized for Groq's FREE tier, which allows about
+# 8,000 tokens a minute per model: a turn sends at most input_token_budget tokens of context and asks for at most
+# max_reply_tokens of answer, so two turns fit in a minute. On a paid (Developer) tier, raise them, for example
+# input_token_budget = 6000 and max_reply_tokens = 1400.
+input_token_budget = 3500          # everything sent with one message: instructions, article, earlier messages, the new message
+max_reply_tokens = 900             # the longest answer one reply may be
+anchor_tokens = 1000               # the share of the budget for the article the discussion started from
+recent_messages_tokens = 1200      # the share of the budget for the most recent messages
+rate_limit_wait_seconds = 20       # when Groq says "busy, try again in N s", wait up to this long (and say so); longer is an error
+reasoning_effort = "low"           # how much the model thinks before answering (none, low, medium, high)
+temperature = 0.6
+summary_tokens = 450               # the most the rolling summary of earlier messages may take in a turn (and the longest one written)
+summary_input_tokens = 2500        # the most earlier messages one summary update reads at a time (it catches up over several replies)
+sources_tokens = 1000              # the share of the budget for found sources (their text is cut to fit; raise it on a paid tier)
+max_new_sources = 5                # the most new sources one reply may bring in
+source_timeout_seconds = 8         # one source (arXiv, OpenAlex...) that has not answered by now is skipped for this reply
+retrieval_timeout_seconds = 15     # every source together; whatever has arrived by then is used
+web_searches_per_day = 10          # web searches (counted from the usage table, failed ones too); at the limit the web is skipped for the day
+web_timeout_seconds = 45           # one web search can take 10 to 45 s and, on the free tier, 60,000 to 500,000 tokens (about 0 to 3 a day)
+web_max_candidates = 6             # the most pages one web search may nominate; each is opened by PIA itself before it counts as a source
+verify_citations = true            # after a reply that cites sources, check each cited sentence against the source text (a model call)
+verify_excerpt_chars = 1200        # how much of each source's text the check reads
+voice = "hannah"                   # the Groq voice for spoken replies when Settings has not chosen one (autumn, diana, hannah, austin, daniel, troy: from Groq's docs, not yet heard)
+speech_chunk_chars = 190           # the most characters sent to the voice in one request (Groq allows 200); the first piece of a reply is at most 90
+speech_daily_usd = 0.50            # spoken replies stop using Groq's voice for the day at this estimated spend (the browser's voice takes over); separate from [budget] daily_usd
+speech_first_byte_seconds = 4      # Groq's voice must start answering within this long, or the browser's voice reads the rest of that reply
+idle_minutes_before_learning = 10  # a discussion is read for learning evidence only after this many minutes without a message
+learner_tokens = 250               # the most the "what PIA has observed about the student" slice may take in a turn (omitted while learning is paused)
+learn_input_tokens = 3000          # the most conversation one learning extraction reads at a time (a long one is read over several cycles)
+learn_discussions_per_cycle = 3    # at most this many discussions are read for learning in one worker cycle
+record_input_tokens = 4500          # the most conversation a learning record reads (newest messages, plus the rolling summary of older ones); sized for the free tier, raise it (for example 12000) on a paid tier
+record_reply_tokens = 2200          # the longest record the model may write (one call, only when the owner asks)
+groq_voice = true                  # false: never call Groq's voice (the server answers "speech_disabled" at once and the browser's voice reads). Also PIA_GROQ_VOICE=off in the environment.
+
+# Where Discussions looks for sources (src/pia/discuss/retrieve). Each source can be switched off here without changing
+# any code. "your library" (PIA's own items) is always on. A source with key_required = true is never called without its key
+# (the key is read from the environment variable named in key_env, or from the git-ignored .env file).
+[discuss.sources.arxiv]
+enabled = true                     # papers; no key needed
+[discuss.sources.openalex]
+enabled = true                     # papers; anonymous use works but is rationed per network address and sometimes answers
+key_env = "OPENALEX_API_KEY"       #   "busy" (that is skipped for the turn, not an error). A free key gives a budget of its own.
+[discuss.sources.semantic_scholar]
+enabled = true                     # papers; the shared anonymous limit refused every request when tried, so a key is required:
+key_env = "S2_API_KEY"             #   without S2_API_KEY this source is never called.
+key_required = true
+[discuss.sources.web]
+enabled = true                     # the open web (Groq browser_search), only for questions about what is current or still true
+[discuss.sources.wikipedia]
+enabled = false                    # background reading; Wikipedia refuses a client that does not identify itself, and PIA sends
+                                   #   no contact details, so it stays off until you decide otherwise.
 
 [prices."openai/gpt-oss-20b"]
 provider = "groq"
@@ -37,3 +99,21 @@ output = 0.60
 provider = "typesafe"
 input = 0.042
 output = 0.0
+
+# Groq's browser_search tool is billed per search and per page it opens, on top of the model's tokens. Groq's own pricing
+# page could not be read when this was written: these are third-party figures ($5 per 1,000 searches, $1 per 1,000 page
+# opens) and are UNCONFIRMED. Reconcile them with the usage page of the Groq console after real use.
+[prices.browser_search]
+provider = "groq"
+per_request = 0.005
+per_open = 0.001
+
+# Speech to text is billed per hour of audio, at least 10 seconds for each request (Groq's console docs, 2026-11-19).
+[prices."whisper-large-v3-turbo"]
+provider = "groq"
+per_hour = 0.04
+
+# Spoken replies are billed per character (Groq's console docs, 2026-11-19; a Preview model).
+[prices."canopylabs/orpheus-v1-english"]
+provider = "groq"
+per_million_chars = 22.0

@@ -27,16 +27,18 @@ from pia.http import SourceError
 from pia.intel import learn, opportunities, reader
 from pia.intel.brief import load_brief, write_brief
 from pia.intel.relate import related_for
-from pia.intel.usage import usage_summary
+from pia.intel.usage import speech_spent_today, usage_summary, web_searches_today
 from pia.llm.client import LLMError
 from pia.notify import engine as notify
-from pia.server import auth
+from pia.discuss import learning as learning_context
+from pia.discuss.speech import groq_voice_enabled
+from pia.server import auth, discuss_api, learning_api
 from pia.store import db, queries
 from pia.worker import Services, Worker, run_cycle
 
 STATIC_DIR = Path(__file__).parent / "static"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "[::1]", "testserver")
-CSP = "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+CSP = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
 OPEN_PATHS = ("/api/session", "/api/login", "/api/logout", "/api/health")
 
 
@@ -231,6 +233,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                 "agent": {"running": bool(worker and worker.running), "background": worker is not None, "last_run": dict(last_run) if last_run else None, "notes": services.notes,
                           "models": services.groq_key is not None},
                 "auth_required": auth.password_configured(conn),
+                "discussions": {"enabled": services.groq_key is not None, "speech": services.groq_key is not None and groq_voice_enabled(services.config)},
             }
 
     @app.get("/api/home")
@@ -269,6 +272,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             first = conn.execute("UPDATE items SET opened_at = ? WHERE id = ? AND opened_at IS NULL", (db.iso(moment), item_id)).rowcount
             if first:
                 learn.record_signal(conn, item_id, "open", moment)
+            learning_context.record_open(conn, item_id, moment)  # learning evidence only ("encountered"); not a read, and the read state below is unchanged
             return learn.set_item_state(conn, item_id, moment, read=True)
 
     @app.post("/api/items/{item_id}/state")
@@ -556,7 +560,9 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             stages = {row["stage"]: row["n"] for row in conn.execute("SELECT stage, COUNT(*) AS n FROM items GROUP BY stage")}
             return {"runs": runs, "usage": usage_summary(conn, moment), "sources": health, "items": stages, "db_bytes": size,
                     "schema": db.schema_version(conn), "notes": services.notes, "running": bool(worker and worker.running), "background": worker is not None,
-                    "budget": services.config.budget, "tasks": services.config.tasks, "jev": services.config.jev_enabled and services.jev is not None,
+                    "budget": services.config.budget, "tasks": services.config.tasks,
+                    "discussions": {"web_searches": web_searches_today(conn, moment), "web_cap": services.config.discuss["web_searches_per_day"],
+                                    "speech_usd": round(speech_spent_today(conn, moment), 5), "speech_cap_usd": float(services.config.discuss["speech_daily_usd"])}, "jev": services.config.jev_enabled and services.jev is not None,
                     "providers": sorted({services.config.provider(model) for model in services.config.tasks.values()})}
 
     @app.post("/api/system/run")
@@ -566,6 +572,11 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             return {"started": True, "background": True}
         with database() as conn:  # no background agent (e.g. a cron-driven deployment): run one cycle here
             return {"started": True, "background": False, "stats": run_cycle(conn, services, now(), db_path=db_path, force=body.force)}
+
+    # ---------- discussions ----------
+
+    discuss_api.register(app, database=database, now=now, must=must, services=services)
+    learning_api.register(app, database=database, now=now, must=must)
 
     # ---------- the web app ----------
 

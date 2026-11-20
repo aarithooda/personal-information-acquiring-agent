@@ -1,6 +1,7 @@
 // Lists of items: the Spaces index, a Space, a Topic, the Library and Search.
 import { html, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
+import { DiscussionsTab } from "./discussions-library.js";
 import { ChipGroup, Empty, ErrorNote, Icon, Line, Menu, Row, Skeleton, Tabs, Toggle, go, hueStyle, itemHref, loadSpaceTops, setReadingContext, toast, useItemActions, useItemSync, useLoad, useTriage } from "./ui.js";
 import { KIND_SHORT, buildRoute, groupByDay, plural, weightLabel } from "./util.js";
 
@@ -182,6 +183,7 @@ const LIBRARY = {
   saved: { params: { state: "saved" }, keep: (item) => item.saved && !item.dismissed },
   read: { params: { state: "read", view: "latest" }, keep: (item) => item.read && !item.dismissed },
   dismissed: { params: { state: "dismissed" }, keep: (item) => item.dismissed },
+  discussions: { params: null, keep: () => false },  // its own list of discussions, not items (discussions-library.js)
 };
 const LIBRARY_EMPTY = {
   saved: ["Nothing saved yet", "Save anything worth keeping with the bookmark or the S key. It waits here, on every device you sign in from."],
@@ -191,9 +193,10 @@ const LIBRARY_EMPTY = {
 
 export function Library({ boot, refreshBoot, route }) {
   const tab = LIBRARY[route.query.tab] ? route.query.tab : "saved";
-  const feed = usePagedItems(LIBRARY[tab].params);
+  const feed = usePagedItems(LIBRARY[tab].params);  // null params for Discussions: no item fetch
   const [totals, setTotals] = useState({});
-  useEffect(() => { if (!feed.loading && !feed.error) setTotals((current) => ({ ...current, [tab]: feed.total })); }, [feed.total, feed.loading, tab]);
+  const setDiscussionTotal = useCallback((total) => setTotals((current) => ({ ...current, discussions: total })), []);
+  useEffect(() => { if (tab !== "discussions" && !feed.loading && !feed.error) setTotals((current) => ({ ...current, [tab]: feed.total })); }, [feed.total, feed.loading, tab]);
   const act = useItemActions(feed.patchItems, refreshBoot);
   const visible = feed.items.filter(LIBRARY[tab].keep);
   const href = (item) => itemHref(route, item.id);
@@ -202,18 +205,19 @@ export function Library({ boot, refreshBoot, route }) {
   const count = (name) => (name === "saved" ? boot.counts.saved : totals[name]);
 
   let body;
-  if (feed.error) body = html`<${ErrorNote} message=${feed.error} retry=${feed.reload} />`;
+  if (tab === "discussions") body = html`<${DiscussionsTab} onTotal=${setDiscussionTotal} />`;
+  else if (feed.error) body = html`<${ErrorNote} message=${feed.error} retry=${feed.reload} />`;
   else if (feed.loading && !feed.items.length) body = html`<${Skeleton} rows=${4} />`;
   else if (!visible.length) body = html`<${Empty} title=${LIBRARY_EMPTY[tab][0]} action=${tab === "saved" ? html`<a class="btn" href="#/">Go to Today</a>` : null}>${LIBRARY_EMPTY[tab][1]}<//>`;
   else body = html`<ul class="feed">${visible.map((item, index) => html`<${Row} key=${item.id} item=${item} href=${href(item)} act=${act} cursor=${cursor === index} showSpace=${true} />`)}</ul>`;
 
   return html`<div class="page">
-    <header class="page-head"><h1>Library</h1><p>What you kept, what you have read, and what you set aside. Saved items stay until you remove them.</p></header>
+    <header class="page-head"><h1>Library</h1><p>What you kept, what you have read, what you set aside, and what you have talked through. Saved items stay until you remove them.</p></header>
     <${Tabs} value=${tab} onChange=${(value) => setQuery(route, { tab: value === "saved" ? undefined : value })}
-      tabs=${[["saved", "Saved"], ["read", "Read"], ["dismissed", "Dismissed"]].map(([value, label]) => ({ value, label, count: count(value) }))} />
-    <h2 class="sr">${tab === "saved" ? "Saved items" : tab === "read" ? "Items you have read" : "Dismissed items"}</h2>
+      tabs=${[["saved", "Saved"], ["read", "Read"], ["dismissed", "Dismissed"], ["discussions", "Discussions"]].map(([value, label]) => ({ value, label, count: count(value) }))} />
+    ${tab !== "discussions" && html`<h2 class="sr">${tab === "saved" ? "Saved items" : tab === "read" ? "Items you have read" : "Dismissed items"}</h2>`}
     ${body}
-    <${MoreButton} feed=${feed} />
+    ${tab !== "discussions" && html`<${MoreButton} feed=${feed} />`}
   </div>`;
 }
 

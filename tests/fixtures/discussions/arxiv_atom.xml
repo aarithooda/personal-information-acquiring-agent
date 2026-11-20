@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<feed xmlns:opensearch="http://a9.com/-/spec/opensearch/1.1/" xmlns:arxiv="http://arxiv.org/schemas/atom" xmlns="http://www.w3.org/2005/Atom">
+  <id>https://arxiv.org/api/Qt5w+AQPunD2cGNaQ3D1H3KHQPo</id>
+  <title>arXiv Query: search_query=all:hawking AND all:radiation&amp;id_list=&amp;start=0&amp;max_results=3</title>
+  <updated>2026-11-19T14:43:03Z</updated>
+  <link href="https://arxiv.org/api/query?search_query=all:hawking+AND+all:radiation&amp;start=0&amp;max_results=3&amp;id_list=" type="application/atom+xml"/>
+  <opensearch:itemsPerPage>3</opensearch:itemsPerPage>
+  <opensearch:totalResults>3420</opensearch:totalResults>
+  <opensearch:startIndex>0</opensearch:startIndex>
+  <entry>
+    <id>http://arxiv.org/abs/0910.1198v2</id>
+    <title>Hawking Radiation of Linear Dilaton Black Holes in Various Theories</title>
+    <updated>2009-10-08T06:53:42Z</updated>
+    <link href="https://arxiv.org/abs/0910.1198v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/0910.1198v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>  Using the Damour-Ruffini-Sannan, the Parikh-Wilczek and the thin film brick-wall models, we investigate the Hawking radiation of uncharged massive particles from 4-dimensional linear dilaton black holes, which are the solutions to Einstein-Maxwell-Dilaton, Einstein-Yang-Mills-Dilaton and Einstein-Yang-Mills-Born-Infeld-Dilaton theories. Our results show that the tunneling rate is related to the change of Bekenstein-Hawking entropy. Contrary to the many studies in the literature, here the emission spectrum is precisely thermal. This implies that the derived emission spectrum is not consistent with the unitarity of the quantum theory, which would possibly lead to the information loss.</summary>
+    <category term="gr-qc" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2009-10-07T09:28:38Z</published>
+    <arxiv:comment>Typing mistakes in eq.32 have been corrected. The obtained radiation spectrum is pure thermal! Namely, the information is lost in the process of Hawking radiation. To be published in IJTP</arxiv:comment>
+    <arxiv:primary_category term="gr-qc"/>
+    <arxiv:journal_ref>Int.J.Theor.Phys.48:3517-3525,2009</arxiv:journal_ref>
+    <author>
+      <name>H. Pasaoglu</name>
+    </author>
+    <author>
+      <name>I. Sakalli</name>
+    </author>
+    <arxiv:doi>10.1007/s10773-009-0156-1</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1007/s10773-009-0156-1" title="doi"/>
+  </entry>
+<entry>
+    <id>http://arxiv.org/abs/2202.03731v2</id>
+    <title>Expanding Edges of Quantum Hall Systems in a Cosmology Language -- Hawking Radiation from de Sitter Horizon in Edge Modes</title>
+    <updated>2022-04-07T19:50:37Z</updated>
+    <link href="https://arxiv.org/abs/2202.03731v2" rel="alternate" type="text/html"/>
+    <link href="https://arxiv.org/pdf/2202.03731v2" rel="related" type="application/pdf" title="pdf"/>
+    <summary>Expanding edge experiments are promising to open new physics windows of quantum Hall systems. In a static edge, the edge excitation, which is described by free fields decoupled with the bulk dynamics, is gapless, and the dynamics preserve conformal symmetry. When the edge expands, such properties need not be preserved. We formulate a quantum field theory in 1+1 dimensional curved spacetimes to analyze the edge dynamics. We propose methods to address the following questions using edge waveforms from the expanding region: Does the conformal symmetry survive? Is the nonlinear interaction of the edge excitations induced by edge expansion? Do the edge excitations interact with the bulk excitations? We additionally show that the expanding edges can be regarded as expanding universe simulators of two-dimensional dilaton-gravity models, including the Jackiw-Teitelboim gravity model. As an application, we point out that our theoretical setup might simulate emission of analog Hawking radiation with the Gibbons-Hawking temperature from the future de Sitter horizon formed in the expanding edge region.</summary>
+    <category term="gr-qc" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="cond-mat.mes-hall" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="hep-th" scheme="http://arxiv.org/schemas/atom"/>
+    <category term="quant-ph" scheme="http://arxiv.org/schemas/atom"/>
+    <published>2022-02-08T09:14:33Z</published>
+    <arxiv:comment>A subtitle and arguments about Hawking radiation in de Sitter space are added</arxiv:comment>
+    <arxiv:primary_category term="gr-qc"/>
+    <author>
+      <name>Masahiro Hotta</name>
+    </author>
+    <author>
+      <name>Yasusada Nambu</name>
+    </author>
+    <author>
+      <name>Yuuki Sugiyama</name>
+    </author>
+    <author>
+      <name>Kazuhiro Yamamoto</name>
+    </author>
+    <author>
+      <name>Go Yusa</name>
+    </author>
+    <arxiv:doi>10.1103/PhysRevD.105.105009</arxiv:doi>
+    <link rel="related" href="https://doi.org/10.1103/PhysRevD.105.105009" title="doi"/>
+  </entry>
+</feed>

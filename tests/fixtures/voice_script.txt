@@ -1,0 +1,82 @@
+# Voice evaluation script (SPEC 9.1). Invented content: no personal data.
+#
+# For the owner: read the numbered lines below aloud, one at a time, at a normal pace, into the laptop microphone through PIA's mic button
+# (Chrome, then Edge). Read each line as written. Lines starting with "#" and everything after the "Technical terms" heading are not read.
+#
+# For the evaluation: general accuracy is the word error rate over these 30 utterances (case, punctuation and hyphens ignored). Technical
+# accuracy is the share of the 40 terms below that appear exactly in the transcript of the utterance that contains them, measured with and
+# without the vocabulary prompt.
+
+1. Why does the temperature of a small black hole go up as its mass goes down?
+2. The largest eigenvalue of this operator controls how quickly the system settles back to equilibrium.
+3. Inside the Schwarzschild radius nothing can escape, not even light.
+4. A Bayesian prior is just a way of writing down what you believed before you saw the data.
+5. In a Nash equilibrium no player can do better by changing their strategy alone.
+6. Every quantum state lives in a Hilbert space, which is a vector space with an inner product.
+7. Gradient descent takes small steps downhill on the loss, and backpropagation tells it which way is downhill.
+8. Can you explain what the Schrödinger equation says about a particle in a box?
+9. Kolmogorov wrote down the axioms that made probability a branch of measure theory.
+10. The Hamiltonian gives the total energy of the system, while the Lagrangian gives kinetic energy minus potential energy.
+11. A Fourier transform breaks a signal into the pure frequencies that make it up.
+12. In a Markov chain the next state depends only on the current state, not on the whole history.
+13. Hawking radiation suggests that a black hole slowly loses mass, and that is where entropy becomes puzzling.
+14. A transformer pays attention to every earlier word, and a convolution only looks at a small neighbourhood.
+15. Stochastic gradient descent adds noise on purpose, and that noise can help it escape bad valleys.
+16. Counts of rare events in a fixed time often follow a Poisson distribution.
+17. A manifold looks flat when you zoom in far enough, like the surface of the earth under your feet.
+18. A tensor is a way of packaging numbers so that they transform correctly when you change coordinates.
+19. Lorentz invariance means the laws of physics look the same to every observer moving at constant speed.
+20. Quantum entanglement links two particles so that measuring one tells you something about the other.
+21. A Bose-Einstein condensate forms when many atoms fall into the same lowest energy state.
+22. The Riemann hypothesis is about where the zeros of one particular function can sit.
+23. A Gaussian process gives you a distribution over functions, so it can say how unsure it is.
+24. Monte Carlo methods estimate a number by averaging over many random samples.
+25. A positive Lyapunov exponent is the signature of chaos, because nearby paths pull apart quickly.
+26. An isomorphism shows that two structures that look different are really the same one in disguise.
+27. A Turing machine is the simplest model of computation that can still run any algorithm.
+28. A cryptographic hash turns any message into a short fingerprint that is hard to fake.
+29. Regularization stops a model from memorising the training data, and a variational autoencoder uses it to keep its latent space smooth.
+30. The Euler characteristic, a homology group, the Navier-Stokes equations, the Bellman equation, the Heisenberg uncertainty principle, the Boltzmann distribution and a Cauchy sequence are all names worth knowing.
+
+## Technical terms (40, each appears in one of the lines above)
+
+eigenvalue
+Schwarzschild radius
+Bayesian prior
+Nash equilibrium
+Hilbert space
+gradient descent
+Schrödinger
+Kolmogorov
+Hamiltonian
+Lagrangian
+Fourier transform
+Markov chain
+Hawking radiation
+entropy
+backpropagation
+transformer
+convolution
+stochastic
+Poisson distribution
+manifold
+tensor
+Lorentz invariance
+quantum entanglement
+Bose-Einstein condensate
+Riemann hypothesis
+Gaussian process
+Monte Carlo
+Lyapunov exponent
+isomorphism
+Turing machine
+cryptographic hash
+regularization
+Euler characteristic
+Navier-Stokes
+Heisenberg uncertainty
+Bellman equation
+variational autoencoder
+homology group
+Boltzmann distribution
+Cauchy sequence

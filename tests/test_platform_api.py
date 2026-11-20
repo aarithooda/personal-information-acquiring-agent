@@ -270,6 +270,8 @@ def test_scripts_never_render_text_as_html_and_only_link_checked_urls():
     for script in SCRIPTS:
         text = script.read_text(encoding="utf-8")
         for banned in ("innerHTML", "outerHTML", "dangerouslySetInnerHTML", "document.write", "eval(", "insertAdjacentHTML"):
+            if script.name == "markup.js" and banned == "dangerouslySetInnerHTML":
+                continue  # the one typeset-formula component (guarded in tests/test_discuss_m5.py)
             assert banned not in text, f"{script.name} uses {banned}"
         assert not re.search(r"https?://(?!www\.w3\.org)[a-z]", text), f"{script.name} refers to an outside address"
     ui = (STATIC_DIR / "js" / "ui.js").read_text(encoding="utf-8") + (STATIC_DIR / "js" / "item.js").read_text(encoding="utf-8")
