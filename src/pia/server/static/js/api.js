@@ -18,7 +18,7 @@ export function setReachabilityHandler(handler) {
   onReachability = handler;
 }
 
-async function request(method, path, body) {
+async function request(method, path, body, extra = {}) {
   let response;
   try {
     response = await fetch(path, {
@@ -26,6 +26,7 @@ async function request(method, path, body) {
       credentials: "same-origin",
       headers: body === undefined ? {} : { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
+      ...extra,
     });
   } catch {
     onReachability(false);
@@ -94,6 +95,25 @@ export const api = {
   saveNotificationSettings: (settings) => request("PUT", "/api/notifications/settings", settings),
   addDevice: (name) => request("POST", "/api/devices", { name }),
   removeDevice: (id) => request("DELETE", `/api/devices/${id}`),
+  // PIA Curiosity (docs/curiosity/PLAN.md, section 11)
+  curiosity: () => request("GET", "/api/curiosity"),
+  curiosityNewSet: () => request("POST", "/api/curiosity/sets"),
+  curiosityEarlier: (before) => request("GET", "/api/curiosity/sets" + query({ before, limit: 10 })),
+  curiosityDiscovery: (id, view = true) => request("GET", `/api/curiosity/discoveries/${id}` + (view ? "?view=1" : "")),
+  // keepalive lets the last dwell event leave with the page (route change, tab hidden, window closed).
+  curiosityEvent: (id, payload, keepalive = false) => request("POST", `/api/curiosity/discoveries/${id}/events`, payload, keepalive ? { keepalive: true } : {}),
+  curiosityFeedback: (id, change) => request("PUT", `/api/curiosity/discoveries/${id}/feedback`, change),
+  curiositySave: (id) => request("PUT", `/api/curiosity/discoveries/${id}/save`),
+  curiosityUnsave: (id) => request("DELETE", `/api/curiosity/discoveries/${id}/save`),
+  curiosityReport: (id, reason) => request("POST", `/api/curiosity/discoveries/${id}/report`, { reason }),
+  curiosityExplore: (from, title) => request("POST", "/api/curiosity/explore", { from, title }),
+  curiosityProfile: () => request("GET", "/api/curiosity/profile"),
+  curiosityField: (slug, preference) => request("PUT", `/api/curiosity/fields/${slug}`, { preference }),
+  curiositySettings: (settings) => request("PUT", "/api/curiosity/settings", settings),
+  curiosityReset: () => request("POST", "/api/curiosity/profile/reset", { confirm: true }),
+  curiositySaved: () => request("GET", "/api/curiosity/saved"),
+  curiosityOpened: () => request("GET", "/api/curiosity/opened"),
+  curiositySearch: (q) => request("GET", "/api/curiosity/search" + query({ q, limit: 4 })),
   system: () => request("GET", "/api/system"),
   runNow: (force = false) => request("POST", "/api/system/run", { force }),
 };

@@ -9,7 +9,7 @@ const group = (n) => Number(n || 0).toLocaleString("en-GB");
 
 function SubNav({ label, items, value, path, phoneLinks = false }) {
   return html`<nav class="subnav" aria-label=${label}>
-    ${phoneLinks && html`<a class="phone-only" href="#/interests">Interests</a><a class="phone-only" href="#/sources">Sources</a>`}
+    ${phoneLinks && html`<a class="phone-only" href="#/spaces">Spaces</a><a class="phone-only" href="#/interests">Interests</a><a class="phone-only" href="#/sources">Sources</a>`}
     ${items.map(([key, name]) => html`<a href=${buildRoute(path, { tab: key === items[0][0] ? undefined : key })} aria-current=${value === key ? "page" : undefined}>${name}</a>`)}
   </nav>`;
 }

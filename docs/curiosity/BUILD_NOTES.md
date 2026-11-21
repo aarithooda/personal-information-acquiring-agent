@@ -136,3 +136,24 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   rated topics, Familiar ground and Next door exist from the first set. (3) The first `GET /api/curiosity` nudges the worker
   at most every two minutes when generation is possible and the pool is thin, so "Preparing your first set" resolves without
   waiting for the 10-minute cycle.
+
+## M8. Curiosity UI
+
+- Done: `js/curiosity.js` (set page with exploration switch, cards with margin notes and quick actions with undo, impressions,
+  keyboard J K O S, end-of-set and daily allowance, first-use "preparing" state that polls every 10 s for up to 3 min; earlier
+  sets; the discovery page with epistemic labels, example/maths/experiment blocks, margin column, go deeper, related concepts with
+  Explore next progress, feedback radios, save, report, dwell tracking), `js/curiosity-util.js` (pure rules), `js/maths.js`
+  (Temml loaded on demand, DOM-only drawing, fallback to monospace source), vendored Temml 0.14.0 (MIT), a Curiosity rail link,
+  a Curiosity phone tab (Spaces moved under More), styles on the existing tokens, and `tests/curiosity_seed.py` (synthetic scratch data, no model).
+- Tests: 8 in `test_curiosity_web.py` (Node tests of card text, margin note, epistemic labels, link safety, end-of-set text,
+  dwell accumulator, maths fallback, Interests helpers; static rules: no innerHTML or outside addresses, token-only colours, Temml
+  vendored with licence, shell wiring). Full suite is green.
+- Browser verification (scratch DB, no model; screens in `docs/curiosity/screens/`): set, discovery and earlier-sets pages at 1440
+  and 375 px, light and dark: no console errors or CSP violations under PIA's real CSP, no horizontal overflow, **axe reports zero
+  violations on all 12 combinations**, MathML rendered for a `T(x) = a + b x` block. Interactions checked live: quick action then
+  undo (the server row clears), radio pick, toggle-off and the 1-5 key, impressions/open/dwell events arriving server-side.
+- Fixes found by the browser: undo sent `undefined` instead of `null` (so did not clear); a pre-existing axe finding (search box
+  accessible name did not contain its visible text) is fixed in the shell.
+- Deviations: Temml's IIFE build (`temml.min.js`, loaded as a classic script on demand) replaces the plan's ESM, to ship the
+  168 KB minified file; style attributes Temml sets through the DOM are not CSP violations (SPIKE.md). The Explore next progress
+  text is covered by code but was not driven live in the browser (it needs a model); its API path is tested.

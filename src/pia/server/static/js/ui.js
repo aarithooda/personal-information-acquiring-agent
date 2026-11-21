@@ -36,6 +36,8 @@ const PATHS = {
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   back: "M15 5l-7 7 7 7",
   refresh: "M20 11a8 8 0 1 0-2.3 6M20 5v6h-6",
+  compass: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM15.5 8.5l-2 5-5 2 2-5z",
+  flask: "M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3M8 15h8",
   eyeoff: "M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.3 7.6A16 16 0 0 0 2.5 12S6 18 12 18c1.3 0 2.5-.3 3.6-.7",
 };
 PATHS.article = PATHS.news;
@@ -535,7 +537,7 @@ export function NotificationsDrawer({ onClose, refreshBoot }) {
 }
 
 export const SHORTCUTS = [
-  ["/  or  Ctrl K", "Search and go"], ["G then T, S, O, L, I", "Today, Spaces, Opportunities, Library, Interests"], ["J  /  K", "Next and previous item (also inside the reader)"],
+  ["/  or  Ctrl K", "Search and go"], ["G then T, C, S, O, L, I", "Today, Curiosity, Spaces, Opportunities, Library, Interests"], ["J  /  K", "Next and previous item (also inside the reader)"],
   ["O  or  Enter", "Open the selected item"], ["S", "Save or unsave"], ["E", "Mark read or unread"], ["X", "Dismiss"], ["V", "Open the original in a new tab"],
   ["F", "Focus mode in the reader"], ["Esc", "Close the reader, drawer or search"], ["?", "Show these shortcuts"],
 ];

@@ -1,6 +1,7 @@
 // The shell: session, routing, navigation and the overlays. Pages live in their own modules.
 import { html, render, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api, setReachabilityHandler, setUnauthorisedHandler } from "./api.js";
+import { Curiosity, CuriositySets, Discovery } from "./curiosity.js";
 import { Library, Search, Space, SpacesIndex, Topic } from "./feeds.js";
 import { ReaderSheet } from "./item.js";
 import { Opportunities } from "./opportunities.js";
@@ -51,6 +52,7 @@ function Rail({ boot, route, dueSoon }) {
     <a class="brand" href="#/"><b>PIA</b><span>research desk</span></a>
     <nav class="nav" aria-label="Main">
       <${RailLink} href="#/" icon="today" label="Today" current=${at("today")} />
+      <${RailLink} href="#/curiosity" icon="compass" label="Curiosity" current=${at("curiosity")} />
       <${RailLink} href="#/spaces" icon="spaces" label="Spaces" current=${at("spaces")} />
       <${RailLink} href="#/opportunities" icon="flag" label="Opportunities" current=${at("opportunities")}
         extra=${dueSoon ? html`<span class="badge-due" title=${`${dueSoon} close within 3 days`}>${dueSoon} due</span>` : null} />
@@ -81,7 +83,7 @@ function TopBar({ boot, onSearch, onKeys, onBell, onSignOut }) {
   }, []);
   const unseen = boot.counts.notifications;
   return html`<div class=${"topbar" + (scrolled ? " scrolled" : "")}>
-    <button class="searchbox" onClick=${onSearch} aria-label="Search and go (slash or Ctrl K)"><${Icon} name="search" size=${16} /><span>Search, or jump to a space</span><kbd>/</kbd></button>
+    <button class="searchbox" onClick=${onSearch} aria-label="Search, or jump to a space (slash or Ctrl K)"><${Icon} name="search" size=${16} /><span>Search, or jump to a space</span><kbd>/</kbd></button>
     <span class="grow"></span>
     <${IconButton} icon="keyboard" label="Keyboard shortcuts (?)" onClick=${onKeys} size=${18} className="wide-only" />
     <button class=${"icon-btn" + (unseen ? " with-count" : "")} title=${`Notifications, ${unseen} unseen`} aria-label=${`Notifications, ${unseen} unseen`} onClick=${onBell}>
@@ -95,10 +97,10 @@ function TabBar({ route }) {
   const tab = (href, icon, label, current) => html`<a href=${href} aria-current=${current ? "page" : undefined}><${Icon} name=${icon} size=${20} />${label}</a>`;
   return html`<nav class="tabbar" aria-label="Main">
     ${tab("#/", "today", "Today", !section)}
-    ${tab("#/spaces", "spaces", "Spaces", ["spaces", "space", "topic"].includes(section))}
+    ${tab("#/curiosity", "compass", "Curiosity", section === "curiosity")}
     ${tab("#/opportunities", "flag", "Deadlines", section === "opportunities")}
     ${tab("#/library", "library", "Library", section === "library")}
-    ${tab("#/settings", "gear", "More", ["settings", "interests", "sources"].includes(section))}
+    ${tab("#/settings", "gear", "More", ["settings", "interests", "sources", "spaces", "space", "topic"].includes(section))}
   </nav>`;
 }
 
@@ -338,7 +340,7 @@ function App() {
       if (event.key === "?") { setKeys(true); return; }
       if (event.key === "g") { chord.current = Date.now(); return; }
       if (Date.now() - chord.current < 900) {
-        const destination = { t: [], s: ["spaces"], o: ["opportunities"], l: ["library"], i: ["interests"] }[event.key];
+        const destination = { t: [], c: ["curiosity"], s: ["spaces"], o: ["opportunities"], l: ["library"], i: ["interests"] }[event.key];
         if (destination) { chord.current = 0; event.preventDefault(); go(destination); }
       }
     };
@@ -354,6 +356,9 @@ function App() {
   const common = { boot, refreshBoot, route };
   let page;
   if (!section) page = html`<${Today} ...${common} opportunities=${opportunities} />`;
+  else if (section === "curiosity" && arg === "sets") page = html`<${CuriositySets} ...${common} />`;
+  else if (section === "curiosity" && arg === "d" && /^\d+$/.test(route.path[2] || "")) page = html`<${Discovery} ...${common} key=${route.path[2]} id=${Number(route.path[2])} />`;
+  else if (section === "curiosity") page = html`<${Curiosity} ...${common} />`;
   else if (section === "spaces") page = html`<${SpacesIndex} boot=${boot} route=${route} />`;
   else if (section === "space") page = html`<${Space} ...${common} key=${arg} slug=${arg} />`;
   else if (section === "library") page = html`<${Library} ...${common} />`;
