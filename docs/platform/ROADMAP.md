@@ -151,6 +151,15 @@ supersedes the published evaluation.
   instruction, so that an earlier local version of one test file, which named a private detail, never left the
   machine.
 
+## Branches: PIA Core and Discussions
+
+- `main` is PIA Core. It does not include Discussions, and it is the baseline for all active development.
+- `feature/discussions` holds the complete, experimental Discussions implementation (item-anchored conversations,
+  voice, learning records). It is kept for a possible future merge and is not part of the product for now, because
+  its model usage costs outweigh its expected value at present.
+- Do not merge `feature/discussions` into `main` without an explicit decision by the owner. Its schema migrations
+  (3 and 4) would change the database on first start, so run `pia backup` first if that decision is ever made.
+
 ## Handoff notes for the next session
 
 - Branch `platform-v2`, pull request 1 into `main`, open and unmerged. Do not merge it or change `main` without
