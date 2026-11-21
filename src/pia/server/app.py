@@ -23,6 +23,8 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from pia.acquire import discovery, manage
+from pia.curiosity import api as curiosity_api
+from pia.curiosity import store as curiosity_store
 from pia.http import SourceError
 from pia.intel import learn, opportunities, reader
 from pia.intel.brief import load_brief, write_brief
@@ -231,6 +233,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                 "agent": {"running": bool(worker and worker.running), "background": worker is not None, "last_run": dict(last_run) if last_run else None, "notes": services.notes,
                           "models": services.groq_key is not None},
                 "auth_required": auth.password_configured(conn),
+                "curiosity_enabled": bool(curiosity_store.get_settings(conn)["enabled"]),
             }
 
     @app.get("/api/home")
@@ -557,7 +560,8 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             return {"runs": runs, "usage": usage_summary(conn, moment), "sources": health, "items": stages, "db_bytes": size,
                     "schema": db.schema_version(conn), "notes": services.notes, "running": bool(worker and worker.running), "background": worker is not None,
                     "budget": services.config.budget, "tasks": services.config.tasks, "jev": services.config.jev_enabled and services.jev is not None,
-                    "providers": sorted({services.config.provider(model) for model in services.config.tasks.values()})}
+                    "providers": sorted({services.config.provider(model) for model in services.config.tasks.values()}),
+                    "curiosity": curiosity_api.system_block(conn, moment)}
 
     @app.post("/api/system/run")
     def run_now(body: RunIn):
@@ -566,6 +570,10 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             return {"started": True, "background": True}
         with database() as conn:  # no background agent (e.g. a cron-driven deployment): run one cycle here
             return {"started": True, "background": False, "stats": run_cycle(conn, services, now(), db_path=db_path, force=body.force)}
+
+    # ---------- Curiosity (its own router; the same guards apply to every /api path) ----------
+
+    app.include_router(curiosity_api.build_router(database, now, services, worker, db_path))
 
     # ---------- the web app ----------
 

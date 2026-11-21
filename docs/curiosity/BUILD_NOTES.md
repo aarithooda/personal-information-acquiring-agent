@@ -116,3 +116,23 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   holds; the simulation exposed this. (4) The pool is capped at its target plus one set, so a persistent shortfall in one dimension
   cannot grow it without bound. (5) Explore next is not held to the 25-reference floor (the owner chose it by name); it is still
   screened for suitability, grounded, written and verified.
+
+## M7. API
+
+- Done: `curiosity/api.py` (a router built by `build_router` and mounted from `server/app.py`): the current set (composing the
+  first one on first use), new set with the 409 allowance, earlier sets, the discovery page data with `?view=1` recording the
+  first open and a debounced open event, validated and rate-limited events, feedback (replace, clear, validate), save and unsave,
+  report (withdraws everywhere), Explore next, the cached lead image, the profile, field preferences, settings, confirmed reset,
+  saved and opened lists, and discovery search. Additions to existing endpoints: `/api/system` gains a `curiosity` block and
+  `/api/bootstrap` gains `curiosity_enabled`.
+- Tests: 32 in `test_curiosity_api.py`: every endpoint and error path; the Explore next whitelist; the daily allowance and its
+  midnight reset; no-key mode (empty state, 503); the Origin guard (403), Host guard (400) and session auth (401 on every route,
+  with a password set); image serving refuses traversal and odd names; and a Curiosity session (open, dwell, rate, save, report,
+  prefer, settings, new set) leaves `/api/home`, `/api/items` (latest, important, all), `/api/profile` and every main table
+  byte-identical. Full suite 1185 passed, 1 skipped.
+- Deviations: (1) discovery search is its own `GET /api/curiosity/search` rather than extra rows inside `/api/items?q=`, so a
+  search for items can never change shape or order because of Curiosity; the palette (M9) merges the two. (2) A first visit with
+  no prior profile has no established fields, so every card is honestly "Far afield"; with the owner's prioritised spaces and
+  rated topics, Familiar ground and Next door exist from the first set. (3) The first `GET /api/curiosity` nudges the worker
+  at most every two minutes when generation is possible and the pool is thin, so "Preparing your first set" resolves without
+  waiting for the 10-minute cycle.
