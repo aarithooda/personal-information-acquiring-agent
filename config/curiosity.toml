@@ -1,0 +1,320 @@
+# PIA Curiosity: fields, exploration presets, evidence weights and quality floors (docs/curiosity/PLAN.md).
+# Committed and non-personal. Read by src/pia/curiosity/fields.py, which validates it (every neighbour must be a
+# field, every linked domain must exist in taxonomy.toml, every Wikipedia topic label must be a known one).
+#
+# Nothing here is learned. The owner's taste lives in the database; this file only says what exists.
+
+# ---------------------------------------------------------------------------------------------------------
+# Exploration presets: how many of a set's 8 slots go to Familiar ground / Next door / Far afield.
+# `min_unexpected` is the floor for Far afield slots, which the adaptive shift may never go below.
+[exploration.comfort]
+familiar = 4
+adjacent = 3
+unexpected = 1
+min_unexpected = 1
+
+[exploration.balanced]
+familiar = 3
+adjacent = 3
+unexpected = 2
+min_unexpected = 2
+
+[exploration.adventurous]
+familiar = 2
+adjacent = 3
+unexpected = 3
+min_unexpected = 2
+
+# ---------------------------------------------------------------------------------------------------------
+# Writing angles (not fields): every field can have each.
+[angles]
+slugs = ["story", "idea", "puzzle", "phenomenon", "experiment", "invention", "person", "debate"]
+
+# ---------------------------------------------------------------------------------------------------------
+# The quality floor for candidates (section 7.2). A Wikipedia article passes when it is Featured or Good, or when
+# it is large and well referenced. M0 measured these (docs/curiosity/SPIKE.md).
+[quality]
+min_bytes_badge = 8000     # tier 1 (Featured or Good): at least this many bytes of wikitext
+min_bytes = 25000          # tier 2: at least this many bytes of wikitext
+min_refs = 25              # tier 2: at least this many references
+min_screen_score = 0.55    # a screened candidate passes at or above this
+min_views30 = 300          # fewer page views than this in 30 days is too obscure to be a safe pick
+excluded_title_prefixes = ["List of", "Lists of", "Timeline of", "Outline of", "Index of", "Glossary of", "Bibliography of", "Comparison of", "History of the", "Deaths in", "Wikipedia:"]
+excluded_title_patterns = ["^\\d{1,4}$", "^\\d{4}\\b.*\\b(election|elections|season|olympics)\\b", "\\bin (19|20)\\d\\d$", "\\((disambiguation|film|TV series|album|song|band|video game)\\)$"]
+excluded_categories = ["Living people", "Disambiguation pages", "Set index articles", "Lists", "Ongoing events", "Current events"]
+
+# ---------------------------------------------------------------------------------------------------------
+# Evidence weights (section 9.1): each signal adds (alpha, beta) to the posterior of the discovery's field.
+[weights.interest]
+very = { a = 2.5, b = 0.0 }
+interesting = { a = 1.5, b = 0.0 }
+neutral = { a = 0.5, b = 0.5 }
+not = { a = 0.0, b = 2.0 }
+knew = { a = 0.5, b = 0.0 }
+
+[weights.implicit]
+open = { a = 0.15, b = 0.0 }
+read = { a = 0.6, b = 0.0 }          # an engaged read
+deep_read = { a = 0.3, b = 0.0 }     # on top of the engaged read
+bounce = { a = 0.0, b = 0.15 }
+save = { a = 1.0, b = 0.0 }
+revisit = { a = 0.5, b = 0.0 }
+source_click = { a = 0.3, b = 0.0 }
+related_click = { a = 0.8, b = 0.0 }
+impression = { a = 0.0, b = 0.02 }
+
+[weights.spread]
+primary_field = 1.0
+secondary_field = 0.4
+angle = 0.6
+theme = 0.8
+related_target_field = 0.4   # an Explore next also credits the target concept's field
+implicit_when_rated = 0.5    # an explicit rating halves the implicit evidence for that discovery
+
+[model]
+half_life_days = 120
+impression_cap_per_field = 0.3   # total impression evidence per field per 30 days
+impression_window_days = 30
+established_mean = 0.60
+established_min_evidence = 3.0
+emerging_positive = 3
+emerging_window_days = 60
+theme_adjacent_mean = 0.65
+theme_adjacent_min_evidence = 2.0
+start_level = 3
+difficulty_easy = 0.5      # "Too easy" raises the level by this
+difficulty_hard = -0.5     # "Too advanced" lowers it
+difficulty_knew = 0.25
+popular_percentile = 0.90
+popular_penalty = 0.8
+popular_knew_count = 2
+
+[engagement]
+words_per_minute = 230
+min_active_seconds = 45
+min_read_fraction = 0.40
+min_sections_fraction = 0.60
+deep_read_fraction = 1.50
+bounce_seconds = 15
+revisit_hours = 6
+idle_seconds = 30
+
+# Priors from the main profile (read-only): (alpha, beta). Never decayed.
+[priors]
+established = [4.0, 2.0]
+linked = [2.0, 1.6]
+unlinked = [1.5, 1.5]
+hidden = [1.0, 2.0]
+more_alpha = 2.0
+less_beta = 2.0
+priority_weight = 1.2     # a linked domain at or above this weight counts as established on day one
+
+# ---------------------------------------------------------------------------------------------------------
+# Fields. `topics` are Wikipedia articletopic labels used to find candidates; `terms` narrow a broad label by words;
+# `domains` link a field to PIA spaces (taxonomy.toml) for priors; `neighbours` define "next door".
+[[field]]
+slug = "ancient-world"
+name = "Ancient civilisations and archaeology"
+description = "How people lived, built and thought before the modern era, and how we know."
+topics = ["history"]
+terms = ["ancient", "archaeology", "archaeological", "bronze age", "roman", "greek", "egypt", "mesopotamia"]
+domains = []
+neighbours = ["world-history", "art-literature", "linguistics", "history-of-science"]
+
+[[field]]
+slug = "world-history"
+name = "History and how societies changed"
+description = "Turning points, institutions and the long causes behind events."
+topics = ["history", "military-and-warfare"]
+terms = []
+domains = ["geopolitics"]
+neighbours = ["ancient-world", "politics", "economics", "exploration"]
+
+[[field]]
+slug = "history-of-science"
+name = "Discoveries and the people behind them"
+description = "How scientific and mathematical ideas were found, tested and argued over."
+topics = ["history", "stem"]
+terms = ["discovery", "experiment", "theory", "scientific", "invention"]
+domains = ["science-tech"]
+neighbours = ["physics", "mathematics", "medicine", "engineering"]
+
+[[field]]
+slug = "mathematics"
+name = "Mathematics"
+description = "Structures, proofs, paradoxes and the surprising things that turn out to be true."
+topics = ["mathematics"]
+terms = []
+domains = ["mathematics"]
+neighbours = ["computing", "physics", "strategy", "philosophy"]
+
+[[field]]
+slug = "physics"
+name = "Physics and the nature of reality"
+description = "The laws behind matter, energy, space and time."
+topics = ["physics"]
+terms = []
+domains = ["physics"]
+neighbours = ["mathematics", "astronomy", "chemistry", "philosophy"]
+
+[[field]]
+slug = "astronomy"
+name = "Astronomy, space and cosmology"
+description = "The universe at every scale, and how we came to read it."
+topics = ["space"]
+terms = []
+domains = ["space"]
+neighbours = ["physics", "earth", "history-of-science", "engineering"]
+
+[[field]]
+slug = "computing"
+name = "Computer science and information"
+description = "Computation, its limits, and the ideas underneath software."
+topics = ["computing"]
+terms = []
+domains = ["software", "cybersecurity"]
+neighbours = ["mathematics", "minds-machines", "linguistics", "engineering"]
+
+[[field]]
+slug = "minds-machines"
+name = "AI, minds and cognition"
+description = "Intelligence in people and machines."
+topics = ["computing", "technology"]
+terms = ["artificial intelligence", "machine learning", "cognition", "consciousness", "neural"]
+domains = ["ai"]
+neighbours = ["computing", "psychology", "neuroscience", "philosophy"]
+
+[[field]]
+slug = "biology"
+name = "Life, evolution and ecology"
+description = "How living things work, change and depend on one another."
+topics = ["biology"]
+terms = []
+domains = []
+neighbours = ["medicine", "chemistry", "earth", "psychology"]
+
+[[field]]
+slug = "medicine"
+name = "Medicine and the human body"
+description = "Disease, treatment, and how medicine learned what it knows."
+topics = ["medicine-and-health"]
+terms = []
+domains = []
+neighbours = ["biology", "neuroscience", "history-of-science", "chemistry"]
+
+[[field]]
+slug = "neuroscience"
+name = "The brain"
+description = "How nervous systems produce perception, memory and behaviour."
+topics = ["medicine-and-health", "biology"]
+terms = ["neuro", "brain", "cortex", "synapse", "perception", "memory"]
+domains = []
+neighbours = ["psychology", "medicine", "minds-machines", "biology"]
+
+[[field]]
+slug = "chemistry"
+name = "Chemistry and materials"
+description = "Substances, reactions and the stuff things are made of."
+topics = ["chemistry"]
+terms = []
+domains = []
+neighbours = ["physics", "biology", "engineering"]
+
+[[field]]
+slug = "earth"
+name = "Earth, climate and oceans"
+description = "The planet as a system: rock, air, water and deep time."
+topics = ["earth-and-environment"]
+terms = []
+domains = []
+neighbours = ["biology", "exploration", "astronomy", "chemistry"]
+
+[[field]]
+slug = "economics"
+name = "Economics, money and markets"
+description = "Incentives, institutions and how people exchange."
+topics = ["business-and-economics"]
+terms = ["economic", "economics", "market", "trade", "money", "inflation", "tax", "auction"]
+domains = ["economics", "quant-finance"]
+neighbours = ["strategy", "world-history", "psychology", "politics"]
+
+[[field]]
+slug = "strategy"
+name = "Game theory, decisions and strategy"
+description = "Choosing well when others are choosing too."
+topics = ["mathematics", "business-and-economics"]
+terms = ["game theory", "paradox", "dilemma", "equilibrium", "decision", "strategy", "optimal"]
+domains = ["quant-finance"]
+neighbours = ["economics", "mathematics", "psychology", "politics"]
+
+[[field]]
+slug = "politics"
+name = "Politics, law and institutions"
+description = "How rules, power and collective choice work."
+topics = ["politics-and-government", "society"]
+terms = []
+domains = ["geopolitics"]
+neighbours = ["world-history", "economics", "philosophy"]
+
+[[field]]
+slug = "philosophy"
+name = "Philosophy and ideas"
+description = "Arguments about knowledge, existence, ethics and meaning."
+topics = ["philosophy-and-religion"]
+terms = ["philosophy", "philosophical", "paradox", "ethics", "epistemology", "metaphysics", "logic"]
+domains = []
+neighbours = ["mathematics", "physics", "psychology", "minds-machines"]
+
+[[field]]
+slug = "psychology"
+name = "Psychology and behaviour"
+description = "Why people think, feel and act as they do."
+topics = ["society", "medicine-and-health"]
+terms = ["psychology", "psychological", "cognitive", "bias", "effect", "behaviour", "behavior"]
+domains = []
+neighbours = ["neuroscience", "economics", "philosophy", "linguistics"]
+
+[[field]]
+slug = "linguistics"
+name = "Language and writing"
+description = "How language works, changes and gets written down."
+topics = ["linguistics"]
+terms = []
+domains = []
+neighbours = ["psychology", "ancient-world", "computing", "philosophy"]
+
+[[field]]
+slug = "engineering"
+name = "Engineering and inventions"
+description = "How things are designed and built, and why they work or fail."
+topics = ["engineering", "technology"]
+terms = []
+domains = ["robotics"]
+neighbours = ["physics", "architecture", "computing", "history-of-science"]
+
+[[field]]
+slug = "architecture"
+name = "Architecture, design and cities"
+description = "Buildings, cities and the ideas behind the built world."
+topics = ["architecture", "visual-arts"]
+terms = ["architecture", "building", "cathedral", "urban", "city", "design"]
+domains = []
+neighbours = ["engineering", "art-literature", "world-history"]
+
+[[field]]
+slug = "art-literature"
+name = "Art, music and literature"
+description = "Works and techniques that changed how people see, hear and write."
+topics = ["visual-arts", "music", "literature"]
+terms = []
+domains = []
+neighbours = ["ancient-world", "architecture", "psychology", "mathematics"]
+
+[[field]]
+slug = "exploration"
+name = "Exploration and geography"
+description = "Journeys, maps, expeditions and how places came to be known."
+topics = ["geographical", "transportation"]
+terms = ["expedition", "exploration", "voyage", "navigation", "map", "explorer"]
+domains = []
+neighbours = ["earth", "world-history", "astronomy"]

@@ -317,4 +317,140 @@ MIGRATIONS = [
     """
     CREATE INDEX idx_items_source ON items(source_id);
     """,
+    # v3: PIA Curiosity (docs/curiosity/PLAN.md, section 6). Its own tables, prefixed cur_; nothing above is altered.
+    """
+    CREATE TABLE cur_concepts (                -- a candidate idea, before and after it becomes a discovery
+        id            INTEGER PRIMARY KEY,
+        key           TEXT NOT NULL UNIQUE,    -- 'wd:Q12345', or 'enwiki:<pageid>' when no Wikidata ID exists
+        title         TEXT NOT NULL,           -- canonical Wikipedia title after redirects
+        pageid        INTEGER,
+        field         TEXT NOT NULL,           -- primary field slug (config/curiosity.toml)
+        origin        TEXT NOT NULL CHECK (origin IN ('pool','bridge','related','library')),
+        origin_ref    TEXT NOT NULL DEFAULT '',   -- e.g. the discovery id a bridge or related concept came from
+        quality       TEXT NOT NULL DEFAULT '{}', -- {"badge":"good|featured|none","bytes":..,"refs":..,"views30":..}
+        screen        TEXT,                       -- raw screening answer (JSON)
+        score         REAL,                       -- screened interest x depth x suitability, 0..1
+        status        TEXT NOT NULL DEFAULT 'candidate'
+                      CHECK (status IN ('candidate','screened','rejected','writing','ready','failed','quarantined','used')),
+        attempts      INTEGER NOT NULL DEFAULT 0,
+        reason        TEXT NOT NULL DEFAULT '',   -- why rejected, failed or quarantined
+        created_at    TEXT NOT NULL,
+        updated_at    TEXT NOT NULL
+    );
+    CREATE INDEX idx_cur_concepts_status ON cur_concepts(status, field);
+
+    CREATE TABLE cur_discoveries (
+        id            INTEGER PRIMARY KEY,
+        concept_id    INTEGER NOT NULL UNIQUE REFERENCES cur_concepts(id) ON DELETE CASCADE,
+        title         TEXT NOT NULL,
+        hook          TEXT NOT NULL,
+        central_idea  TEXT NOT NULL,
+        body          TEXT NOT NULL,           -- JSON: sections[{heading, blocks[{type,text,latex,status,refs[]}]}], open_questions[]
+        field         TEXT NOT NULL,           -- primary field
+        fields        TEXT NOT NULL DEFAULT '[]',  -- secondary fields (max 2)
+        angle         TEXT NOT NULL CHECK (angle IN ('story','idea','puzzle','phenomenon','experiment','invention','person','debate')),
+        themes        TEXT NOT NULL DEFAULT '[]',  -- 2-4 normalised theme slugs
+        level         INTEGER NOT NULL CHECK (level BETWEEN 1 AND 5),
+        minutes       INTEGER NOT NULL,
+        related       TEXT NOT NULL DEFAULT '[]',  -- [{title, key?, why}] resolved to real articles
+        image         TEXT,                        -- JSON {path, credit, licence, source_url} or NULL
+        verify        TEXT NOT NULL DEFAULT '{}',  -- {"checked":n,"dropped":n,"numbers_flagged":[..],"model":..}
+        model         TEXT NOT NULL,
+        version       TEXT NOT NULL,               -- prompt version
+        status        TEXT NOT NULL DEFAULT 'ready' CHECK (status IN ('ready','shown','withdrawn')),
+        created_at    TEXT NOT NULL,
+        shown_at      TEXT,                        -- first time it appeared in a set
+        opened_at     TEXT,
+        saved_at      TEXT,
+        withdrawn_reason TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX idx_cur_discoveries_status ON cur_discoveries(status, field);
+    CREATE INDEX idx_cur_discoveries_saved ON cur_discoveries(saved_at) WHERE saved_at IS NOT NULL;
+
+    CREATE TABLE cur_sources (                 -- what a discovery was written from, and where to go deeper
+        id            INTEGER PRIMARY KEY,
+        discovery_id  INTEGER NOT NULL REFERENCES cur_discoveries(id) ON DELETE CASCADE,
+        ref           TEXT NOT NULL,           -- 'S1', 'S2'...: the id blocks cite
+        role          TEXT NOT NULL CHECK (role IN ('grounding','deeper','library')),
+        kind          TEXT NOT NULL CHECK (kind IN ('encyclopedia','paper','book','article','web','pia_item')),
+        title         TEXT NOT NULL,
+        url           TEXT,
+        publisher     TEXT NOT NULL DEFAULT '',
+        year          TEXT NOT NULL DEFAULT '',
+        doi           TEXT,
+        isbn          TEXT,
+        licence       TEXT NOT NULL DEFAULT '',
+        item_id       INTEGER REFERENCES items(id) ON DELETE SET NULL,   -- when it is an item PIA already has
+        UNIQUE (discovery_id, ref)
+    );
+
+    CREATE TABLE cur_texts (                   -- grounding text cache, by canonical URL (private analysis cache)
+        canonical_url TEXT PRIMARY KEY,
+        fetched_at    TEXT NOT NULL,
+        ok            INTEGER NOT NULL,
+        text          TEXT,
+        citations     TEXT NOT NULL DEFAULT '[]',  -- parsed from the article's reference list
+        links         TEXT NOT NULL DEFAULT '[]',  -- main-namespace article links, for related concepts
+        revision      TEXT,                        -- Wikipedia revision id, for provenance
+        error         TEXT
+    );
+
+    CREATE TABLE cur_sets (
+        id            INTEGER PRIMARY KEY,
+        created_at    TEXT NOT NULL,
+        exploration   TEXT NOT NULL,           -- comfort | balanced | adventurous at the time
+        plan          TEXT NOT NULL,           -- JSON: target mix, actual mix, seed, shortfall
+        partial       INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE cur_set_items (
+        set_id        INTEGER NOT NULL REFERENCES cur_sets(id) ON DELETE CASCADE,
+        discovery_id  INTEGER NOT NULL REFERENCES cur_discoveries(id) ON DELETE CASCADE,
+        position      INTEGER NOT NULL,
+        dimension     TEXT NOT NULL CHECK (dimension IN ('familiar','adjacent','unexpected')),
+        why           TEXT NOT NULL,           -- the margin note, written by code from the composition reason
+        PRIMARY KEY (set_id, discovery_id)
+    );
+    CREATE INDEX idx_cur_set_items_discovery ON cur_set_items(discovery_id);
+
+    CREATE TABLE cur_feedback (                -- the CURRENT explicit judgement; changing it replaces it (undo = clear)
+        discovery_id  INTEGER PRIMARY KEY REFERENCES cur_discoveries(id) ON DELETE CASCADE,
+        interest      TEXT CHECK (interest IN ('very','interesting','neutral','not','knew')),
+        difficulty    TEXT CHECK (difficulty IN ('easy','right','hard')),
+        updated_at    TEXT NOT NULL
+    );
+
+    CREATE TABLE cur_events (                  -- implicit behaviour; the interest model is recomputed from this + cur_feedback
+        id            INTEGER PRIMARY KEY,
+        discovery_id  INTEGER REFERENCES cur_discoveries(id) ON DELETE CASCADE,
+        kind          TEXT NOT NULL CHECK (kind IN ('impression','open','read','dwell','bounce','save','unsave','revisit',
+                                                    'source_click','related_click','explore_next','report')),
+        value         REAL NOT NULL DEFAULT 0, -- seconds for dwell, fraction for scroll depth
+        ref           TEXT NOT NULL DEFAULT '',
+        created_at    TEXT NOT NULL
+    );
+    CREATE INDEX idx_cur_events_discovery ON cur_events(discovery_id, kind);
+    CREATE INDEX idx_cur_events_at ON cur_events(created_at);
+
+    CREATE TABLE cur_field_prefs (             -- the owner's explicit field controls (never learned)
+        field         TEXT PRIMARY KEY,
+        preference    TEXT NOT NULL CHECK (preference IN ('more','less','muted')),
+        updated_at    TEXT NOT NULL
+    );
+
+    -- Full-text index over discoveries, kept in step by triggers (as items_fts is). Themes are a JSON array of
+    -- slugs; the index holds them as plain words.
+    CREATE VIRTUAL TABLE cur_fts USING fts5(title, hook, central_idea, themes, tokenize = 'porter unicode61');
+    CREATE TRIGGER cur_fts_insert AFTER INSERT ON cur_discoveries BEGIN
+        INSERT INTO cur_fts(rowid, title, hook, central_idea, themes)
+        VALUES (new.id, new.title, new.hook, new.central_idea, COALESCE((SELECT group_concat(replace(value, '-', ' '), ' ') FROM json_each(new.themes)), ''));
+    END;
+    CREATE TRIGGER cur_fts_update AFTER UPDATE OF title, hook, central_idea, themes ON cur_discoveries BEGIN
+        DELETE FROM cur_fts WHERE rowid = old.id;
+        INSERT INTO cur_fts(rowid, title, hook, central_idea, themes)
+        VALUES (new.id, new.title, new.hook, new.central_idea, COALESCE((SELECT group_concat(replace(value, '-', ' '), ' ') FROM json_each(new.themes)), ''));
+    END;
+    CREATE TRIGGER cur_fts_delete AFTER DELETE ON cur_discoveries BEGIN
+        DELETE FROM cur_fts WHERE rowid = old.id;
+    END;
+    """,
 ]

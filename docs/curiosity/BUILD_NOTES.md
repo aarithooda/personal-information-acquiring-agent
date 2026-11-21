@@ -14,3 +14,15 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   four planned labels do not exist (final map in `config/curiosity.toml`).
 - Measured: Wikipedia latency median 0.43 to 0.78 s (max 3.0 s); 429s every 10 to 20 requests at 1.5 s spacing;
   smallest field has about 500 tier-2 candidates (plan needed 300).
+
+## M1. Config, schema, store
+
+- Done: `config/curiosity.toml` (23 fields, presets, weights, model constants, quality floors), `curiosity/fields.py`
+  (loads and validates it), migration 3 in `store/schema.py` (nine `cur_*` tables, `cur_fts` and its triggers) and
+  `curiosity/store.py` (all Curiosity SQL).
+- Tests: 23 new (`test_curiosity_config.py`, `test_curiosity_store.py`); full suite 984 passed, 1 skipped at this point.
+  The migration test proves migration 3 changes no existing object, and a version 2 file on disk upgrades with its data.
+- Deviations: `cur_texts` gained a `links` column (the article's internal links, cached beside its text, which the
+  related-concepts step needs and the plan's draft SQL omitted). `cur_set_items` and the other tables follow the plan exactly.
+- Config: `fields.KNOWN_TOPICS` pins the Wikipedia labels measured in M0; four labels in the plan do not exist and were
+  replaced (SPIKE.md).
