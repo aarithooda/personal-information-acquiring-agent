@@ -98,13 +98,20 @@ def new_set(conn: sqlite3.Connection, config: CuriosityConfig, now: datetime, *,
     return store.get_set(conn, set_id)
 
 
+def field_name(slug: str) -> str:
+    from pia.curiosity import fields
+
+    config = fields.load()
+    return config.fields[slug].name if slug in config.fields else slug
+
+
 def card(conn: sqlite3.Connection, discovery_id: int, item: dict | None = None) -> dict | None:
     """What a set shows for one discovery: field, angle, title, hook, level, minutes, the margin note and its states."""
     found = store.get_discovery(conn, discovery_id)
     if found is None:
         return None
     feedback = store.get_feedback(conn, discovery_id) or {}
-    return {"id": found["id"], "title": found["title"], "hook": found["hook"], "field": found["field"], "angle": found["angle"], "level": found["level"],
+    return {"id": found["id"], "title": found["title"], "hook": found["hook"], "field": found["field"], "field_name": field_name(found["field"]), "angle": found["angle"], "level": found["level"],
             "minutes": found["minutes"], "why": (item or {}).get("why", ""), "dimension": (item or {}).get("dimension", ""), "position": (item or {}).get("position", 0),
             "saved": found["saved_at"] is not None, "opened": found["opened_at"] is not None, "withdrawn": found["status"] == "withdrawn",
             "interest": feedback.get("interest"), "has_image": bool(found["image"])}

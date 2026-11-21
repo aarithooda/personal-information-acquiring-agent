@@ -43,7 +43,7 @@ def world(tmp_path, monkeypatch):
     clock = Clock()
     app = create_app(path, services, clock=clock)
     wiki = FakeWikipedia()
-    monkeypatch.setattr(pipeline, "Wikipedia", lambda http, **kw: wiki)
+    monkeypatch.setattr(pipeline, "shared_wikipedia", lambda http: wiki)
     return {"conn": conn, "client": TestClient(app, base_url=BASE), "app": app, "path": path, "services": services, "clock": clock, "wiki": wiki, "tmp": tmp_path}
 
 

@@ -7,6 +7,7 @@ It inherits the app's Host check, Origin check on state changes and session auth
 import json
 import re
 import sqlite3
+import threading
 import time
 from collections.abc import Callable
 from contextlib import AbstractContextManager
@@ -82,6 +83,7 @@ def build_router(database: Callable[[], AbstractContextManager[sqlite3.Connectio
     config = cfg.load()
     images_dir = Path(db_path).parent / "curiosity" / "images" if str(db_path) != ":memory:" else None
     last_nudge = [0.0]
+    compose_lock = threading.Lock()  # two requests must not both compose the next set and spend two of today's sets
 
     def can_generate() -> bool:
         return services.groq_key is not None
@@ -108,10 +110,13 @@ def build_router(database: Callable[[], AbstractContextManager[sqlite3.Connectio
         settings = store.get_settings(conn)
         latest = store.latest_set(conn)
         if latest is None:
-            try:
-                latest = sets.new_set(conn, config, moment)
-            except sets.SetsExhausted:
-                latest = None
+            with compose_lock:
+                latest = store.latest_set(conn)  # another request may have composed it while this one waited
+                if latest is None:
+                    try:
+                        latest = sets.new_set(conn, config, moment)
+                    except sets.SetsExhausted:
+                        latest = None
         pool = pool_view(conn)
         if latest is None or pool["ready"] < 3:
             maybe_nudge(conn)
@@ -133,7 +138,8 @@ def build_router(database: Callable[[], AbstractContextManager[sqlite3.Connectio
         with database() as conn:
             moment = now()
             try:
-                created = sets.new_set(conn, config, moment)
+                with compose_lock:
+                    created = sets.new_set(conn, config, moment)
             except sets.SetsExhausted as exc:
                 raise HTTPException(409, "That is today's sets. Come back tomorrow, or raise the daily number in Settings.") from exc
             if created is None:

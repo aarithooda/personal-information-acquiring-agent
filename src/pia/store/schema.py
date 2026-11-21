@@ -416,7 +416,8 @@ MIGRATIONS = [
         discovery_id  INTEGER PRIMARY KEY REFERENCES cur_discoveries(id) ON DELETE CASCADE,
         interest      TEXT CHECK (interest IN ('very','interesting','neutral','not','knew')),
         difficulty    TEXT CHECK (difficulty IN ('easy','right','hard')),
-        updated_at    TEXT NOT NULL
+        updated_at    TEXT NOT NULL,           -- when the interest rating was last set
+        difficulty_at TEXT                     -- when the difficulty answer was last set
     );
 
     CREATE TABLE cur_events (                  -- implicit behaviour; the interest model is recomputed from this + cur_feedback

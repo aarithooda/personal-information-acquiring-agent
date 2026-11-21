@@ -190,3 +190,13 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   168 sources, 187 events, 11 feedback, 82 briefs, 796 usage rows), 10 `cur_*` objects created, no `curiosity.*` setting rows (so
   Curiosity stays off). `platform_cli` already takes a file backup before any schema upgrade.
 - Full suite on the Windows venv: green (see the final report for the count).
+
+## Final review (code-review, high effort, whole branch against main)
+
+Seven findings, all fixed with tests except one skipped: (1) a rating's timestamp was refreshed when only difficulty changed, so
+old ratings regained full weight (cur_feedback now has `difficulty_at`; each answer keeps its own date; migration 3 is unreleased,
+so it was edited in place); (2) an invalid JSON body from Wikipedia escaped as `ValueError` (now `WikipediaError`); (3) two
+concurrent first loads could compose two sets (set creation is serialised by a lock and re-checked); (4) the Wikipedia client was
+rebuilt per call, losing pacing (one shared client per HTTP client); (6) three UI components fetched the whole profile only for
+field names (cards now carry `field_name`); (7) dead code removed. Skipped: (5) the model/pool is rebuilt three times per cycle
+(about 25 cheap queries every ten minutes; not worth the added plumbing). Full suite: 1,199 passed, 1 skipped.

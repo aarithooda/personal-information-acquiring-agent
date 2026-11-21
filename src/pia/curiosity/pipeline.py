@@ -16,7 +16,7 @@ from pathlib import Path
 from pia.curiosity import candidates, fields, generate, model, screen, sets, store
 from pia.curiosity.compose import SET_SIZE
 from pia.curiosity.fields import CuriosityConfig
-from pia.curiosity.wikipedia import Wikipedia, WikipediaError
+from pia.curiosity.wikipedia import Wikipedia, WikipediaError, shared as shared_wikipedia
 from pia.intel.usage import spent_today, spent_today_on
 from pia.llm.client import LLMError, LLMUnavailable
 from pia.store.db import get_setting, iso
@@ -156,7 +156,7 @@ def run(conn: sqlite3.Connection, services, llm, now: datetime, *, db_path: str 
         return {"skipped": blocked}
     config = fields.load()
     rng = rng or random.Random()
-    wiki = wiki or Wikipedia(services.http)
+    wiki = wiki or shared_wikipedia(services.http)
     store.recover_stuck(conn, now)
     conn.commit()
 
@@ -269,7 +269,7 @@ def explore(conn: sqlite3.Connection, services, meter, from_id: int, title: str,
         raise ExploreError(422, "That concept is not one of this discovery's related concepts.")
     title = related["title"]  # the canonical title from the article's own link list, not whatever the client typed
     config = fields.load()
-    wiki = wiki or Wikipedia(services.http)
+    wiki = wiki or shared_wikipedia(services.http)
     try:
         info = wiki.resolve([title], list(config.quality["excluded_categories"]))[0]
     except WikipediaError as exc:

@@ -312,7 +312,7 @@ def build_profile(config: CuriosityConfig, inputs: ProfileInputs, now: datetime)
             if name in ("rating:very", "rating:interesting", "read", "save"):
                 positive_at.setdefault(field_slug, []).append((discovery_id, at))
         if feedback and feedback.get("difficulty"):
-            stamp = parse_ts(feedback["updated_at"])
+            stamp = parse_ts(feedback.get("difficulty_at") or feedback["updated_at"])
             step = float(config.model["difficulty_easy"]) if feedback["difficulty"] == "easy" else float(config.model["difficulty_hard"]) if feedback["difficulty"] == "hard" else 0.0
             difficulty[discovery["field"]] = difficulty.get(discovery["field"], 0.0) + step * _decay(config, stamp, now)
         if feedback and feedback.get("interest") == "knew":

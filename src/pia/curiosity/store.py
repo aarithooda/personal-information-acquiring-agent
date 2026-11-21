@@ -265,32 +265,31 @@ def sets_created_since(conn: sqlite3.Connection, since: datetime) -> int:
     return conn.execute("SELECT COUNT(*) FROM cur_sets WHERE created_at >= ?", (iso(since),)).fetchone()[0]
 
 
-def sets_in_set_of(conn: sqlite3.Connection, discovery_id: int) -> list[int]:
-    return [row["set_id"] for row in conn.execute("SELECT set_id FROM cur_set_items WHERE discovery_id = ? ORDER BY set_id", (discovery_id,))]
-
-
 # ---------- feedback, events, field preferences ----------
 
 
 def set_feedback(conn: sqlite3.Connection, discovery_id: int, now: datetime, *, interest: str | None = None, difficulty: str | None = None,
                  clear_interest: bool = False, clear_difficulty: bool = False) -> dict | None:
-    """Replace the current explicit judgement. A row with neither field set is deleted (that is what undo is)."""
-    current = get_feedback(conn, discovery_id) or {"interest": None, "difficulty": None}
+    """Replace the current explicit judgement. A row with neither field set is deleted (that is what undo is). Each answer keeps its
+    own timestamp, so answering one question never re-dates the other (the model decays evidence by age)."""
+    existing = get_feedback(conn, discovery_id)
+    current = dict(existing) if existing else {"interest": None, "difficulty": None, "updated_at": iso(now), "difficulty_at": None}
     if clear_interest:
         current["interest"] = None
-    elif interest is not None:
-        current["interest"] = interest
+    elif interest is not None and interest != current["interest"]:
+        current["interest"], current["updated_at"] = interest, iso(now)
     if clear_difficulty:
-        current["difficulty"] = None
-    elif difficulty is not None:
-        current["difficulty"] = difficulty
+        current["difficulty"], current["difficulty_at"] = None, None
+    elif difficulty is not None and difficulty != current["difficulty"]:
+        current["difficulty"], current["difficulty_at"] = difficulty, iso(now)
     if current["interest"] is None and current["difficulty"] is None:
         conn.execute("DELETE FROM cur_feedback WHERE discovery_id = ?", (discovery_id,))
         return None
     conn.execute(
-        """INSERT INTO cur_feedback (discovery_id, interest, difficulty, updated_at) VALUES (?, ?, ?, ?)
-           ON CONFLICT(discovery_id) DO UPDATE SET interest = excluded.interest, difficulty = excluded.difficulty, updated_at = excluded.updated_at""",
-        (discovery_id, current["interest"], current["difficulty"], iso(now)),
+        """INSERT INTO cur_feedback (discovery_id, interest, difficulty, updated_at, difficulty_at) VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(discovery_id) DO UPDATE SET interest = excluded.interest, difficulty = excluded.difficulty, updated_at = excluded.updated_at,
+                                                   difficulty_at = excluded.difficulty_at""",
+        (discovery_id, current["interest"], current["difficulty"], current["updated_at"], current["difficulty_at"]),
     )
     return get_feedback(conn, discovery_id)
 

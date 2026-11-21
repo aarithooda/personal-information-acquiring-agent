@@ -284,3 +284,13 @@ def test_article_urls_are_https_and_escaped():
     assert w.article_url("Braess's paradox") == "https://en.wikipedia.org/wiki/Braess's_paradox"
     assert w.article_url("A b/c") == "https://en.wikipedia.org/wiki/A_b%2Fc"
     json.dumps(w.SearchHit("t", 1).__dict__)
+
+
+def test_a_json_answer_with_a_broken_body_is_a_wikipedia_error_not_a_crash():
+    with pytest.raises(WikipediaError, match="not JSON"):
+        wiki_client(lambda r: httpx.Response(200, content=b"{not json", headers={"content-type": "application/json"})).search("a")
+
+
+def test_one_shared_client_per_http_client_keeps_the_pacing():
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: json_response({})))
+    assert w.shared(http) is w.shared(http) and w.shared(http) is not w.shared(httpx.Client(transport=httpx.MockTransport(lambda r: json_response({}))))

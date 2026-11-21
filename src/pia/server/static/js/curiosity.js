@@ -3,7 +3,7 @@
 import { html, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
 import {
-  FIELD_STATE_LABELS, fieldBar, fieldCaption, sortFields,
+  fieldBar, fieldCaption, sortFields,
   ANGLE_LABELS, DIFFICULTY_OPTIONS, DIMENSION_NAMES, DwellTracker, EXPLORATION_OPTIONS, INTEREST_OPTIONS, LEVEL_NAMES, REPORT_REASONS, cardEyebrow, endOfSet, epistemicLabel, marginNoteParts, minutesText,
   setSummary, sourceHref, sourceLine, sourceTypeLabel, toggleChoice, verificationNote,
 } from "./curiosity-util.js";
@@ -48,11 +48,9 @@ export function Curiosity({ boot, refreshBoot, route }) {
   const data = state.data;
   const [waited, setWaited] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [names, setNames] = useState({});
   const [cursor, setCursor] = useState(-1);
   const impressed = useRef(new Set());
 
-  useEffect(() => { api.curiosityProfile().then((profile) => setNames(Object.fromEntries(profile.fields.map((field) => [field.slug, field.name]))), () => {}); }, []);
 
   // First use: PIA is preparing the first set. Look again every ten seconds, for up to three minutes.
   const preparing = Boolean(data && !data.set && data.enabled && data.can_generate);
@@ -164,7 +162,7 @@ export function Curiosity({ boot, refreshBoot, route }) {
       ${preparing
         ? (waited >= FIRST_SET_POLL_LIMIT ? "This is taking longer than usual. PIA keeps working in the background; come back in a few minutes." : "PIA is reading, writing and checking the first eight discoveries. This page looks again every ten seconds.")
         : data.enabled ? "There are no discoveries ready. They are written in the background, a few at a time." : "Turn Curiosity on and PIA will start writing discoveries in the background."}<//>`}
-    ${cards.length > 0 && html`<ol class="cur-set" aria-label="This set">${cards.map((card, index) => html`<${Card} key=${card.id} card=${card} fieldName=${names[card.field]} cursor=${cursor === index} onQuick=${quick} onSave=${save} />`)}</ol>`}
+    ${cards.length > 0 && html`<ol class="cur-set" aria-label="This set">${cards.map((card, index) => html`<${Card} key=${card.id} card=${card} fieldName=${card.field_name} cursor=${cursor === index} onQuick=${quick} onSave=${save} />`)}</ol>`}
     ${end && html`<footer class="cur-end"><p class="end-line">${end.lines.map((line) => html`<span>${line}</span>`)}</p>
       ${end.action.kind === "new"
         ? html`<div class="form-row"><button class="btn primary" disabled=${busy} onClick=${newSet}>${busy ? "Choosing…" : end.action.label}</button><span class="meta">${end.action.note}</span></div>`
@@ -179,10 +177,8 @@ export function CuriositySets({ route }) {
   const [error, setError] = useState(null);
   const [more, setMore] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [names, setNames] = useState({});
   useEffect(() => {
     api.curiosityEarlier().then((result) => { setSets(result.sets); setMore(result.sets.length >= 10); }, (failure) => setError(failure.message));
-    api.curiosityProfile().then((profile) => setNames(Object.fromEntries(profile.fields.map((field) => [field.slug, field.name]))), () => {});
   }, []);
   const loadMore = () => {
     setBusy(true);
@@ -195,7 +191,7 @@ export function CuriositySets({ route }) {
     ${sets && sets.length === 0 && html`<${Empty} title="No sets yet">Your first set appears on the Curiosity page.<//>`}
     ${sets && sets.map((one) => html`<section class="section tight" key=${one.id}>
       <div class="section-head"><h2>${new Date(one.created_at).toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</h2><span class="aside">${setSummary(one)}${one.partial ? "  ·  a short set" : ""}</span></div>
-      <ul class="feed">${one.cards.map((card) => html`<li class=${"line compact cur-line" + (card.opened ? " read" : "")}><div class="t"><a href=${discoveryHref(card.id)}>${card.title}</a><small>${cardEyebrow(card, names[card.field])}${card.opened ? "  ·  opened" : ""}${card.saved ? "  ·  saved" : ""}</small></div></li>`)}</ul>
+      <ul class="feed">${one.cards.map((card) => html`<li class=${"line compact cur-line" + (card.opened ? " read" : "")}><div class="t"><a href=${discoveryHref(card.id)}>${card.title}</a><small>${cardEyebrow(card, card.field_name)}${card.opened ? "  ·  opened" : ""}${card.saved ? "  ·  saved" : ""}</small></div></li>`)}</ul>
     </section>`)}
     ${more && html`<div class="more"><button class="btn" disabled=${busy} onClick=${loadMore}>${busy ? "Loading…" : "Show earlier"}</button></div>`}
   </div>`;
@@ -430,8 +426,6 @@ export function Discovery({ boot, refreshBoot, route, id }) {
 export function LibraryDiscoveries() {
   const [filter, setFilter] = useState("saved");
   const state = useLoad(() => (filter === "saved" ? api.curiositySaved() : api.curiosityOpened()), [filter]);
-  const [names, setNames] = useState({});
-  useEffect(() => { api.curiosityProfile().then((profile) => setNames(Object.fromEntries(profile.fields.map((field) => [field.slug, field.name]))), () => {}); }, []);
   const list = state.data ? state.data.discoveries : [];
   return html`<div>
     <div class="toolbar"><${Segmented} label="Which discoveries" value=${filter} options=${[{ value: "saved", label: "Saved" }, { value: "opened", label: "Opened" }]} onChange=${setFilter} /></div>
@@ -439,7 +433,7 @@ export function LibraryDiscoveries() {
     ${state.loading && !state.data && html`<${Skeleton} rows=${3} />`}
     ${state.data && list.length === 0 && html`<${Empty} title=${filter === "saved" ? "No discoveries saved" : "No discoveries opened yet"}>${filter === "saved" ? "Save a discovery with the bookmark or the S key and it waits here." : "Discoveries you read appear here, newest first."}<//>`}
     <ul class="feed">${list.map((card) => html`<li class="line compact cur-line" key=${card.id}><div class="t"><a href=${discoveryHref(card.id)}>${card.title}</a>
-      <small>${cardEyebrow(card, names[card.field])}${card.saved ? "  ·  saved" : ""}</small></div></li>`)}</ul>
+      <small>${cardEyebrow(card, card.field_name)}${card.saved ? "  ·  saved" : ""}</small></div></li>`)}</ul>
   </div>`;
 }
 

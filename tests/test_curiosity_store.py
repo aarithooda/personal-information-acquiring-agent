@@ -143,7 +143,9 @@ def test_feedback_replaces_and_clearing_both_fields_deletes_the_row():
     conn = make_db()
     did = store.create_discovery(conn, concept(conn), discovery_data(), [], NOW)
     assert store.set_feedback(conn, did, NOW, interest="very")["interest"] == "very"
-    assert store.set_feedback(conn, did, NOW, difficulty="hard") == {"discovery_id": did, "interest": "very", "difficulty": "hard", "updated_at": store.get_feedback(conn, did)["updated_at"]}
+    assert store.set_feedback(conn, did, NOW + timedelta(days=200), difficulty="hard")["difficulty"] == "hard"
+    kept = store.get_feedback(conn, did)
+    assert kept["interest"] == "very" and kept["updated_at"].startswith("2026-11-15") and kept["difficulty_at"].startswith("2027-")  # answering one question never re-dates the other
     store.set_feedback(conn, did, NOW, interest="not")
     assert store.get_feedback(conn, did)["interest"] == "not"
     store.set_feedback(conn, did, NOW, clear_interest=True)

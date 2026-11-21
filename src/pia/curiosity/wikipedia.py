@@ -140,7 +140,10 @@ class Wikipedia:
                     raise WikipediaError(str(exc)) from exc
                 self._last = self._clock()
                 if params is not None and "w/api.php" in url and response.headers.get("content-type", "").startswith("application/json"):
-                    error = (response.json() or {}).get("error") if response.content else None
+                    try:
+                        error = (response.json() or {}).get("error") if response.content else None
+                    except ValueError as exc:
+                        raise WikipediaError("Wikipedia returned something that is not JSON") from exc
                     if error and error.get("code") == "maxlag":  # the replicas are lagging: wait and ask again
                         self._sleep(float(response.headers.get("Retry-After", "5") or 5))
                         continue
@@ -216,6 +219,17 @@ class Wikipedia:
         info = self._api(action="query", titles=f"File:{name}", prop="imageinfo", iiprop="url|size|mime|extmetadata", iiurlwidth=width,
                          iiextmetadatafilter="LicenseShortName|Artist|Credit|Copyrighted|UsageTerms|NonFree")
         return parse_image_info(info, name)
+
+
+_shared: dict[int, "Wikipedia"] = {}
+
+
+def shared(http: httpx.Client) -> "Wikipedia":
+    """The one client for this HTTP client, so pacing and the one-at-a-time lock hold across worker cycles and Explore next requests."""
+    key = id(http)
+    if key not in _shared:
+        _shared[key] = Wikipedia(http)
+    return _shared[key]
 
 
 # ---------------------------------------------------------------------------------------------------------
