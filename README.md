@@ -31,6 +31,10 @@ and you read what it found.
 - **Notifications**: three levels (Interesting, Important, Critical) with thresholds, daily caps and quiet hours,
   delivered to Windows by a small companion script.
 - **Search** across everything acquired.
+- **Curiosity** (optional, off by default): one fascinating idea at a time, in finite sets of eight across familiar ground,
+  next door and far afield. Each discovery is written from a Wikipedia article, labels what is established and what is
+  hypothesis or speculation, shows its sources, and is checked before you see it. It learns your taste separately from your
+  news feeds. See `docs/curiosity/`.
 
 ## Quickstart
 

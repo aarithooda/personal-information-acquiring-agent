@@ -45,6 +45,14 @@ volume, password login, the companion pointed at its URL).
 | A13 | **Auth: none on loopback, password + session cookie otherwise, bearer tokens for devices.** Refuse to bind a public address with no password set. | Always require login; OAuth provider | Local use stays frictionless; a cloud deployment is never accidentally open. Stdlib scrypt, no auth dependency. |
 | A14 | **Personal details stay out of the repository.** The database, env files, `config/interests.toml` and `config/personal.toml` are git-ignored. | Commit the profile | The repository is public. |
 | A15 | **Groq only: Jev is integrated but dormant** (owner's decision, 2026-11-16). `[providers] jev = false` in `config/models.toml`. While off, PIA builds no Jev client, does not read the Jev key, runs no fit step, and ranking ignores Jev judgements stored earlier (they stay in the database). The v1 briefing also defaults to Groq (`--triage llm`). The code (`pia.jev`, `intel/jevfit.py`) and its tests are kept. | Remove Jev; leave it enabled whenever a key exists | One external provider is simpler to reason about, to cost and to audit, and the evaluation gives no evidence that Jev improves ranking. Keeping the code costs nothing and keeps the option open. A key in the environment must never be enough to switch a provider on. |
+| A23 | **PIA Curiosity is its own domain** (`pia.curiosity`, `cur_*` tables), reusing PIA's lower layers, not `items`. | Discoveries as `items` of a new kind; briefs on existing items | A discovery is a concept with several sources, judged on interest rather than recency. As `items` rows it would leak into Latest, Important, assessment, notifications and relations. |
+| A24 | **Wikipedia is Curiosity's concept backbone**: candidates, field mapping, grounding text, citations, identity and lead image. A model's idea must resolve to a real article. | Model-generated topics; new RSS sources first; web search | Broad, quality-graded, free, keyless, citable. Ungrounded topics invite fabrication. |
+| A25 | **Ground, write, verify.** The explainer may use only the supplied text; every block carries an epistemic status and sources; a cheaper model checks support block by block and code checks numbers, source ids, related titles and LaTeX. | Single-pass writing; no labels | The owner needs facts, interpretation, hypothesis and speculation kept apart. Verification is not proof, so there is a report button. |
+| A26 | **A separate, event-derived interest model**: Beta posteriors per field, angle and theme, recomputed from the event log with a 120-day half-life. The main profile is a read-only prior; emerging interests are only *suggested* to it. | Reuse `topics.affinity`; embeddings | Discovery behaviour must not reshape Important. Posteriors give the uncertainty Thompson sampling needs; recomputing makes undo exact. |
+| A27 | **Dimensions are computed at composition time**, never stored: Familiar ground, Next door, Far afield. | Label discoveries when generated | Interests change; a stored label goes stale. |
+| A28 | **A pre-generated pool** (target 24, ceiling target plus one set) filled by the worker within per-cycle and daily caps; on-demand generation only for Explore next. | Generate at refresh time | Writing and checking take minutes on Groq's free tier; a pool makes a new set instant. |
+| A29 | **Sets, not a stream**: eight discoveries, a daily allowance (3 by default, 1 to 5), history kept. | Infinite scroll | The owner asked for an alternative to mindless scrolling. |
+| A30 | **Concept identity is the Wikidata ID** (fallback: page id), so a concept is shown as new at most once; near-duplicate ideas are blocked by theme exclusion and a content-word overlap check. | Title matching; embeddings | A stable external id solves the hard case for free. |
 
 ## Data model
 
@@ -71,6 +79,8 @@ SQLite, UTC ISO-8601 timestamps, `now` passed in rather than read from the clock
 | `runs` | Background job history (acquire, process, discover) for the status page. |
 | `settings`, `sessions` | Key-value settings; login sessions. |
 | `items_fts` | FTS5 index over title, text and summary. |
+| `cur_concepts`, `cur_discoveries`, `cur_sources`, `cur_texts` | PIA Curiosity (migration 3): candidate concepts with their lifecycle, the written discoveries, the sources each cites, and the grounding-text cache. |
+| `cur_sets`, `cur_set_items`, `cur_feedback`, `cur_events`, `cur_field_prefs`, `cur_fts` | Curiosity's sets and what they showed, the owner's current ratings, behaviour events, explicit field choices, and a full-text index over discoveries. The interest model is recomputed from these; it is not stored. |
 
 ## Pipeline
 
@@ -103,6 +113,10 @@ Each stage is idempotent and resumable; an item records the stage it has reached
    and one-per-story.
 10. **Brief (lazy).** The full structured brief is written for featured items and on first open of any item.
 
+11. **Curiosity (optional, after briefs).** Only if the owner switched it on: plan demand by simulating the next two sets, find
+    Wikipedia candidates (free), screen them in batches, then ground, write and verify up to four discoveries, each model
+    call gated by the global budget and Curiosity's own daily cap. See `docs/curiosity/PLAN.md`.
+
 ## Model routing
 
 | Task | Default | Why this model | Without keys |
@@ -112,6 +126,8 @@ Each stage is idempotent and resumable; an item records the stage it has reached
 | Personal fit | The interest profile, in code | Explicit levels and learned affinity are inspectable and free. **Jev is integrated but dormant** (decision A15): it would add typed probabilities against the owner's written taste, but no superiority over the LLM triage is established. | Same |
 | Full brief | Groq `openai/gpt-oss-120b` | Longer, structured writing from source text | One-line summary or source text |
 | Opportunity extraction, source evaluation | Groq `openai/gpt-oss-120b` | Low volume, accuracy matters (deadlines, eligibility) | Regex dates; heuristics-only evaluation |
+| Curiosity: screening, claim checking | Groq `openai/gpt-oss-20b`, batched | Cheap, strict-schema judgements | Curiosity does not generate |
+| Curiosity: bridge ideas, writing | Groq `openai/gpt-oss-120b` | Grounded long-form writing | Curiosity does not generate |
 
 Every row above that calls a model calls Groq. Providers sit behind two small protocols (`LLM.complete_json`, the Jev client), and every call goes through one
 usage recorder, so swapping a provider or model is a configuration change plus a price entry. Prices are

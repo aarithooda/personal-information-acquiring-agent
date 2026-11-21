@@ -174,3 +174,19 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
 - Deviations: the plan said the search endpoint "gains discovery results"; a separate endpoint is used (M7 note). The raise-space
   suggestion needs a field linked to a space in `config/curiosity.toml`; fields with no linked space (for example linguistics)
   can only produce the follow-topic suggestion.
+
+## M10. Hardening and docs
+
+- Docs: ARCHITECTURE.md (decisions A23 to A30, data-model rows, pipeline step 11, model routing rows), ROADMAP.md (status row and
+  the Discussions migration renumbering note: Discussions must take 4 and 5 if it is ever merged after Curiosity), OPERATIONS.md
+  (a Curiosity section: cost, Wikipedia etiquette, licensing, how to switch it off and reset it, the migration), README feature list.
+- Accessibility: axe reports zero violations on the set, discovery, earlier-sets, Interests Curiosity, Library Discoveries and
+  System pages (desktop light), and on the first three in dark and at 375 px light and dark. The audit also fixed a pre-existing
+  finding in the shell (the search box's accessible name did not contain its visible text). Ratings are native radio groups,
+  epistemic labels are visible text, formulas carry their LaTeX as `alttext` and a group label.
+- **Migration dry run on a copy of the real database** (a consistent copy made with SQLite's backup API from a read-only
+  connection; the real file was never opened for writing and still reports `user_version` 2): 25.9 MB, version 2 to 3 in **0.008 s**,
+  `integrity_check` ok, `foreign_key_check` clean, every main table's row count identical (3,460 items, 9,538 topics, 15 spaces,
+  168 sources, 187 events, 11 feedback, 82 briefs, 796 usage rows), 10 `cur_*` objects created, no `curiosity.*` setting rows (so
+  Curiosity stays off). `platform_cli` already takes a file backup before any schema upgrade.
+- Full suite on the Windows venv: green (see the final report for the count).

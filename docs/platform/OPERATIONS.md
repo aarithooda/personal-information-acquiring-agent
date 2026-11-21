@@ -28,6 +28,25 @@ day; everything else keeps running.
 Groq's free tier rate-limits requests. The retry layer waits and continues, so a cycle with many new items can
 take several minutes. That is normal.
 
+## PIA Curiosity
+
+Curiosity writes one discovery at a time from Wikipedia, grounded and checked, and serves them in finite sets. It is **off until
+you turn it on** (Interests, Curiosity tab, "Write new discoveries in the background"). While it is off it makes no model call and
+no network request. When it is on, the worker adds a step after the briefs.
+
+- **Cost.** About $0.005 per discovery (screen, write, check): roughly $0.04 a day for one set, $0.12 for three, and about
+  $0.12 once to fill the first pool of 24. Curiosity has its own cap, `curiosity_daily_usd` (default $0.25), inside the
+  global `daily_usd`; the System page shows its spend per task.
+- **Wikipedia.** Free and keyless; one request at a time, paced at two seconds. Wikimedia rejects a User-Agent with no URL, so
+  PIA sends a generic one that names the tool and the public API etiquette page. Set `PIA_WIKIPEDIA_USER_AGENT` to use your
+  own contact instead.
+- **Licensing.** An explainer is an adaptation of a Wikipedia article, which is CC BY-SA. PIA is private and single-user, so it
+  attributes every discovery (title, link, licence, revision) and does not redistribute. Only freely licensed lead images
+  are stored (`data/curiosity/images/`). If you ever publish discoveries, the share-alike terms apply.
+- **Switch it off.** Untick the same setting. Discoveries already written stay readable; nothing new is written.
+- **Reset what it learned.** Interests, Curiosity tab, "Reset Curiosity learning". Saved discoveries and history are kept.
+- **Migration.** Enabling the code runs schema migration 3 on first start; `pia serve` takes a file backup first.
+
 ## Backups and recovery
 
 - A consistent snapshot is written to `data/backups/` once a day (the 14 newest are kept). `pia backup` takes

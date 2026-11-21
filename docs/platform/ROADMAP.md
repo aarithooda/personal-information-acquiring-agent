@@ -44,7 +44,9 @@ Status words mean exactly this:
 | Cost tracking | Tested | Per call, per task; daily budget enforced |
 | Continuous integration | Tested | `.github/workflows/tests.yml` runs the suite on every pull request targeting `main`: Ubuntu (Python 3.11, 3.12) and Windows (3.11), no secrets. Its first run found one environment-only failure (forced terminal colours in `--help` output), fixed in the workflow |
 
-Automated tests: 868, no network, no keys.
+| PIA Curiosity (branch `feature/curiosity`) | Implemented | M0 to M10 built and reviewed with a scripted model and recorded Wikipedia responses (`docs/curiosity/BUILD_NOTES.md`). **Not exercised against the real model**: that is the owner's trial gate (about $0.15 to $0.25), then a quality review, then enabling it on the real database. Off by default. |
+
+Automated tests: 868, no network, no keys. (Branch `feature/curiosity`: 1,200 with its own.)
 
 Before publication (2026-11-16) an audit checked every tracked file and every commit: no API key value or
 key-shaped string, no database or env file, no personal email, no machine path, and none of the private terms in
@@ -157,6 +159,9 @@ supersedes the published evaluation.
 - `feature/discussions` holds the complete, experimental Discussions implementation (item-anchored conversations,
   voice, learning records). It is kept for a possible future merge and is not part of the product for now, because
   its model usage costs outweigh its expected value at present.
+- **Migration numbering.** `feature/curiosity` takes schema version 3 on `main` (the `cur_*` tables). `feature/discussions`
+  also uses migrations 3 and 4, so if Discussions is ever merged after Curiosity, its migrations must be renumbered to 4
+  and 5 first (they have never run on the real database), and its decisions are A16 to A22 against Curiosity's A23 to A30.
 - Do not merge `feature/discussions` into `main` without an explicit decision by the owner. Its schema migrations
   (3 and 4) would change the database on first start, so run `pia backup` first if that decision is ever made.
 
