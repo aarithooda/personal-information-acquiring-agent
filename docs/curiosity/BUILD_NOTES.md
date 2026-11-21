@@ -26,3 +26,14 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   related-concepts step needs and the plan's draft SQL omitted). `cur_set_items` and the other tables follow the plan exactly.
 - Config: `fields.KNOWN_TOPICS` pins the Wikipedia labels measured in M0; four labels in the plan do not exist and were
   replaced (SPIKE.md).
+
+## M2. Wikipedia client and candidate pool (G1)
+
+- Done: `curiosity/wikipedia.py` (paced client with maxlag, Retry-After and a generic User-Agent; parsers for search,
+  resolve, extracts, intros, Parsoid citations and links, page views, image licence) and `candidates.fill_pool` (two tiers,
+  deterministic filters, identity by Wikidata ID, upsert). The G2 bridge function lives in the same file and is tested in M3.
+- Tests: 53 new (`test_curiosity_wikipedia.py` 41, `test_curiosity_candidates.py` 12), all on recorded fixtures or a fake;
+  no network. Every one of the 14 recorded articles parses; a redirect pair resolves to one key; the lists, timelines, years,
+  disambiguation, living-person and current-event fixtures are rejected.
+- Deviations: see SPIKE.md (tier 2 sorts by incoming links and filters size client-side; the reference floor is applied at
+  grounding in M4). Pacing default is 2.0 s, not 1.5 s.
