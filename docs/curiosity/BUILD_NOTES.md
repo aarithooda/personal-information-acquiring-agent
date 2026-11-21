@@ -37,3 +37,16 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   disambiguation, living-person and current-event fixtures are rejected.
 - Deviations: see SPIKE.md (tier 2 sorts by incoming links and filters size client-side; the reference floor is applied at
   grounding in M4). Pacing default is 2.0 s, not 1.5 s.
+
+## M3. Screening and bridges (G2)
+
+- Done: `curiosity/screen.py` (batched screen on `gpt-oss-20b`, ten per call, strict schema, poison split, two-in-a-row
+  outage breaker, field correction, theme normalisation), `candidates.bridges` (Groq proposes, Wikipedia disposes: every idea
+  must resolve to a real, new, large, read article), the four task names and four budget keys in `intel/usage.py` and
+  `config/models.toml`, and `spent_today_on` for Curiosity's own cap.
+- Tests: 18 new (`test_curiosity_screen.py`): pass, fail and poison-split paths, an outage never held against a candidate,
+  unusable entries dropped, unresolved, duplicate and poor bridges counted, usage recorded as `curiosity_screen` and
+  `curiosity_ideate`, and the prompt treating Wikipedia text as data. Model: a scripted fake; no `GroqClient` anywhere.
+- Deviations: the model returns `interest` and `depth` as numbers in 0 to 1 as planned; out-of-range values are dropped
+  rather than clamped (a malformed entry is retried, not trusted). The screening prompt also asks for the field and
+  secondary fields, so a candidate Wikipedia's topic classifier mislabelled is corrected (risk R9).

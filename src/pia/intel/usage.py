@@ -21,9 +21,18 @@ from pia.store.db import iso, utcnow
 
 MODELS_FILE = PROJECT_ROOT / "config" / "models.toml"
 
-DEFAULT_TASKS = {"assess": "openai/gpt-oss-20b", "brief": "openai/gpt-oss-120b", "extract": "openai/gpt-oss-120b", "source_eval": "openai/gpt-oss-120b"}
+DEFAULT_TASKS = {
+    "assess": "openai/gpt-oss-20b", "brief": "openai/gpt-oss-120b", "extract": "openai/gpt-oss-120b", "source_eval": "openai/gpt-oss-120b",
+    # PIA Curiosity (docs/curiosity/PLAN.md, 12.2)
+    "curiosity_screen": "openai/gpt-oss-20b", "curiosity_ideate": "openai/gpt-oss-120b", "curiosity_write": "openai/gpt-oss-120b",
+    "curiosity_verify": "openai/gpt-oss-20b",
+}
 DEFAULT_PROVIDERS = {"jev": False}  # Groq is the only external model provider unless this is switched on
-DEFAULT_BUDGET = {"assess_items_per_cycle": 120, "briefs_per_cycle": 12, "fit_items_per_cycle": 30, "daily_usd": 1.0}
+DEFAULT_BUDGET = {
+    "assess_items_per_cycle": 120, "briefs_per_cycle": 12, "fit_items_per_cycle": 30, "daily_usd": 1.0,
+    # PIA Curiosity: its own cap sits inside daily_usd
+    "curiosity_per_cycle": 4, "curiosity_pool_target": 24, "curiosity_daily_usd": 0.25, "curiosity_explore_per_day": 10,
+}
 
 
 @dataclass
@@ -133,6 +142,13 @@ class Meter:
 def spent_today(conn: sqlite3.Connection, now: datetime) -> float:
     start = iso(now.replace(hour=0, minute=0, second=0, microsecond=0))
     return conn.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM llm_usage WHERE at >= ?", (start,)).fetchone()[0]
+
+
+def spent_today_on(conn: sqlite3.Connection, now: datetime, task_prefix: str) -> float:
+    """Estimated spend today on tasks whose name starts with `task_prefix` (Curiosity's own cap uses 'curiosity_')."""
+    start = iso(now.replace(hour=0, minute=0, second=0, microsecond=0))
+    return conn.execute("SELECT COALESCE(SUM(cost_usd), 0) FROM llm_usage WHERE at >= ? AND substr(task, 1, ?) = ?",
+                        (start, len(task_prefix), task_prefix)).fetchone()[0]
 
 
 def usage_summary(conn: sqlite3.Connection, now: datetime, days: int = 30) -> dict:

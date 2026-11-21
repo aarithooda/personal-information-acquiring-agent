@@ -16,12 +16,20 @@ assess = "openai/gpt-oss-20b"      # batched significance, topics and one-line s
 brief = "openai/gpt-oss-120b"      # the full structured explanation, written on demand
 extract = "openai/gpt-oss-120b"    # opportunity fields (deadline, eligibility, ...)
 source_eval = "openai/gpt-oss-120b"
+curiosity_screen = "openai/gpt-oss-20b"    # batched interest, depth and suitability screen of candidate concepts
+curiosity_ideate = "openai/gpt-oss-120b"   # bridge ideas: concepts from other fields that connect to what was enjoyed
+curiosity_write = "openai/gpt-oss-120b"    # the grounded explainer
+curiosity_verify = "openai/gpt-oss-20b"    # block-by-block grounding check of the explainer
 
 [budget]
 assess_items_per_cycle = 160       # at most this many items are sent for assessment in one worker cycle
 briefs_per_cycle = 12              # briefs written ahead of time for the top of Home
 fit_items_per_cycle = 30           # only used if [providers] jev = true: shortlist size for the Jev personal-fit judgement
 daily_usd = 1.00                   # the worker stops calling models for the day once estimated spend reaches this
+curiosity_per_cycle = 4            # PIA Curiosity: discoveries written per worker cycle, at most
+curiosity_pool_target = 24         # ready discoveries to keep (three sets)
+curiosity_daily_usd = 0.25         # Curiosity's own daily cap, inside daily_usd
+curiosity_explore_per_day = 10     # on-demand "Explore next" generations a day
 
 [prices."openai/gpt-oss-20b"]
 provider = "groq"
