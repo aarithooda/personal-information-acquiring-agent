@@ -1,7 +1,7 @@
 """Shared fixtures for the Curiosity tests: recorded Wikipedia responses, a scripted HTTP transport, and fakes.
 
-No test here reaches the network (tests/conftest.py enforces it) and none builds a GroqClient: the model is always
-a scripted fake. `tests/test_curiosity_no_paid_calls.py` pins that.
+No test here reaches the network (tests/conftest.py enforces it) and none builds the real model client: the model is always
+a scripted fake. The no-paid-calls test pins that.
 """
 
 import json

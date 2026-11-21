@@ -45,6 +45,7 @@ class Fetched:
     content_type: str
     text: str
     truncated: bool = False
+    body: bytes = b""  # the raw bytes, kept only for a binary fetch (`accept_types`)
 
 
 def system_resolver(host: str) -> list[str]:
@@ -94,7 +95,10 @@ def guarded_get(
     timeout: float = 20,
     resolver: Resolver | None = None,
     robots: "RobotsCache | None" = None,
+    accept_types: tuple[str, ...] | None = None,
 ) -> Fetched:
+    """Fetch one URL under every rule above. By default only text-like content is read; a caller that needs a binary
+    document (Curiosity's lead images) names the content types it accepts and gets the raw bytes in `Fetched.body`."""
     current = url
     for _ in range(MAX_REDIRECTS + 1):
         check_url(current, resolver)
@@ -111,12 +115,17 @@ def guarded_get(
                 if response.status_code >= 400:
                     raise FetchFailed(f"HTTP {response.status_code} for {current[:120]}")
                 content_type = response.headers.get("content-type", "").lower()
-                if content_type and not content_type.startswith(TEXT_TYPES):
+                if accept_types is not None:
+                    if not content_type.startswith(accept_types):
+                        raise FetchRefused(f"not an accepted content type ({content_type.split(';')[0] or 'none'})")
+                elif content_type and not content_type.startswith(TEXT_TYPES):
                     raise FetchRefused(f"not a text document ({content_type.split(';')[0]})")
                 body, truncated = _read_capped(response, max_bytes)
                 encoding = response.encoding or "utf-8"
         except httpx.HTTPError as exc:
             raise FetchFailed(f"network error for {current[:120]}: {exc.__class__.__name__}") from exc
+        if accept_types is not None:
+            return Fetched(current, response.status_code, content_type, "", truncated, body)
         try:
             text = body.decode(encoding, errors="replace")
         except LookupError:

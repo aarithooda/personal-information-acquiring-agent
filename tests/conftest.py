@@ -55,3 +55,17 @@ def default_to_llm_triage(monkeypatch):
     """`pia` chooses Jev automatically when a key and a profile exist. Tests must never depend on the developer's
     real files, so they default to the LLM triage; Jev tests ask for it explicitly with --triage jev."""
     monkeypatch.setenv("PIA_TRIAGE", "llm")
+
+
+@pytest.fixture(autouse=True)
+def curiosity_tests_build_no_groq_client(request, monkeypatch):
+    """PIA Curiosity's tests never make a paid call: the model is always a scripted fake. Constructing the real client
+    in any test_curiosity_* module is an error (docs/curiosity/PLAN.md, 16.1)."""
+    if not request.module.__name__.rsplit(".", 1)[-1].startswith("test_curiosity"):
+        return
+    from pia.llm.client import GroqClient
+
+    def refuse(self, *args, **kwargs):
+        raise AssertionError("a Curiosity test tried to build a GroqClient; use a scripted fake")
+
+    monkeypatch.setattr(GroqClient, "__init__", refuse)

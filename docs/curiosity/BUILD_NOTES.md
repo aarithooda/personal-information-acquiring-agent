@@ -50,3 +50,23 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
 - Deviations: the model returns `interest` and `depth` as numbers in 0 to 1 as planned; out-of-range values are dropped
   rather than clamped (a malformed entry is retried, not trusted). The screening prompt also asks for the field and
   secondary fields, so a candidate Wikipedia's topic classifier mislabelled is corrected (risk R9).
+
+## M4. Grounding, writing, verification
+
+- Done: `curiosity/write.py` (prompt, strict schema, validation; `gpt-oss-120b`), `curiosity/verify.py` (deterministic checks:
+  source ids, deeper ids, related titles against the link list, numbers/years/percentages against the source text with
+  separator normalisation, a LaTeX command allowlist and size cap; then the block-by-block `gpt-oss-20b` check with removal,
+  downgrade and caution rules and the three rejection thresholds), `curiosity/generate.py` (grounding cache in `cur_texts`,
+  the state machine, quarantine after two failures, crash recovery, library further-reading, lead-image caching) and a
+  backward-compatible `accept_types` option on `acquire/safefetch.guarded_get` so a binary image can be fetched under the
+  same SSRF, redirect and size rules.
+- Tests: 45 in `test_curiosity_generate.py` and 3 in `test_curiosity_no_paid_calls.py` (plus a conftest guard that makes
+  building the real model client inside any `test_curiosity_*` module an error). A full fake run turns the recorded Braess
+  article into a stored discovery with sources S1..Sn; every verifier rule, every rejection threshold, each image refusal
+  (non-free, over 1 MB, non-image, private address, 404) and the no-personal-detail prompt check have a test. Full suite
+  1034 passed, 1 skipped.
+- Deviations: (1) the reference-count floor is applied at grounding on a fresh fetch (SPIKE.md C), not on a cached one;
+  (2) the writer prompt carries no `reader_text` at all (the plan allowed it; a discovery is not personalised at write time,
+  so nothing about the owner needs to leave the machine); (3) a deterministically flagged block survives only if the model
+  marks it supported, exactly as 7.6 says, and a claim the model skipped is treated as "partly", never as supported;
+  (4) the stored `minutes` is computed from the words kept (230 per minute), not the model's estimate.
