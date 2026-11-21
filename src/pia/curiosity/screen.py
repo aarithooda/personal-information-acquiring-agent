@@ -132,6 +132,7 @@ class ScreenReport:
     rejected: int = 0
     failed_items: int = 0
     failed_batches: int = 0
+    unavailable: int = 0  # batches the model could not be reached for (never held against a concept)
     stopped_early: bool = False
 
 
@@ -161,10 +162,13 @@ def _ask(llm: LLM, model: str, config: CuriosityConfig, batch: list[dict]) -> di
     return results
 
 
-def _apply(conn: sqlite3.Connection, config: CuriosityConfig, entry: dict, screen: Screen, now: datetime, report: ScreenReport) -> None:
+def _apply(conn: sqlite3.Connection, config: CuriosityConfig, entry: dict, screen: Screen, now: datetime, report: ScreenReport, lenient: bool = False) -> None:
     score = score_of(screen)
-    passed = screen.timeless and screen.suitable and score >= float(config.quality["min_screen_score"])
-    reason = "" if passed else ("not timeless" if not screen.timeless else "not suitable" if not screen.suitable else f"score {score:.2f} below the floor")
+    if lenient:  # the owner asked for this concept (Explore next): only unsuitable material is refused
+        passed = screen.suitable
+    else:
+        passed = screen.timeless and screen.suitable and score >= float(config.quality["min_screen_score"])
+    reason = "" if passed else ("not suitable" if not screen.suitable else "not timeless" if not screen.timeless else f"score {score:.2f} below the floor")
     raw = {**screen.model_dump(), "themes": themes_of(screen.themes), "fields": [f for f in screen.fields if f in config.fields and f != screen.field][:2],
            "version": PROMPT_VERSION}
     store.save_screen(conn, entry["id"], raw, score, passed, now, reason)
@@ -175,20 +179,20 @@ def _apply(conn: sqlite3.Connection, config: CuriosityConfig, entry: dict, scree
     report.rejected += not passed
 
 
-def _run_batch(conn: sqlite3.Connection, llm: LLM, model: str, config: CuriosityConfig, batch: list[dict], now: datetime, report: ScreenReport) -> None:
+def _run_batch(conn: sqlite3.Connection, llm: LLM, model: str, config: CuriosityConfig, batch: list[dict], now: datetime, report: ScreenReport, lenient: bool = False) -> None:
     try:
         results = _ask(llm, model, config, batch)
     except LLMBadOutput:
         if len(batch) > 1:  # split to isolate whichever candidate the model cannot handle
             middle = len(batch) // 2
-            _run_batch(conn, llm, model, config, batch[:middle], now, report)
-            _run_batch(conn, llm, model, config, batch[middle:], now, report)
+            _run_batch(conn, llm, model, config, batch[:middle], now, report, lenient)
+            _run_batch(conn, llm, model, config, batch[middle:], now, report, lenient)
             return
         results = {}
     with conn:
         for position, entry in enumerate(batch):
             if position in results:
-                _apply(conn, config, entry, results[position], now, report)
+                _apply(conn, config, entry, results[position], now, report, lenient)
             else:
                 attempts = conn.execute("SELECT attempts FROM cur_concepts WHERE id = ?", (entry["id"],)).fetchone()["attempts"] + 1
                 if attempts >= MAX_SCREEN_ATTEMPTS:
@@ -199,10 +203,13 @@ def _run_batch(conn: sqlite3.Connection, llm: LLM, model: str, config: Curiosity
 
 
 def screen_pending(conn: sqlite3.Connection, llm: LLM, model: str, wiki: Wikipedia, config: CuriosityConfig, now: datetime, *, limit: int = 20,
-                   batch_size: int = BATCH_SIZE) -> ScreenReport:
-    """Screen up to `limit` candidate concepts. Stops at the first outage (two in a row end the run, as assessment does)."""
+                   batch_size: int = BATCH_SIZE, only: list[int] | None = None, lenient: bool = False) -> ScreenReport:
+    """Screen up to `limit` candidate concepts (or just the `only` ids). Stops at the first outage (two in a row end the run, as assessment does).
+    `lenient` is for a concept the owner asked for: it is refused only if unsuitable, never for a low interest score."""
     report = ScreenReport()
-    candidates = store.concepts(conn, "candidate", limit=limit, order="id")
+    candidates = store.concepts(conn, "candidate", limit=limit if only is None else 5000, order="id")
+    if only is not None:
+        candidates = [c for c in candidates if c["id"] in only]
     outages = 0
     for start in range(0, len(candidates), batch_size):
         chunk = candidates[start : start + batch_size]
@@ -222,11 +229,12 @@ def screen_pending(conn: sqlite3.Connection, llm: LLM, model: str, wiki: Wikiped
         if not batch:
             continue
         try:
-            _run_batch(conn, llm, model, config, batch, now, report)
+            _run_batch(conn, llm, model, config, batch, now, report, lenient)
             outages = 0
         except LLMUnavailable as exc:
             log.warning("screening unavailable: %s", exc)
             report.failed_batches += 1
+            report.unavailable += 1
             outages += 1
             if outages >= 2:
                 report.stopped_early = True

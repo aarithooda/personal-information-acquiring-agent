@@ -50,6 +50,7 @@ class FakeWikipedia:
         self.calls: list[tuple] = []
         self.fail: set[str] = set()  # method names that raise WikipediaError
         self._cursor = 0  # search results are served once each, like pages of a real result list
+        self.page = 4  # hits per search, so a fill does not use up the whole catalogue in one call
 
     def add(self, title: str, *, key: str | None = None, size: int = 60000, views: int = 5000, text: str | None = None, field: str = "mathematics", **extra):
         self.entries[title] = {"title": title, "key": key or f"wd:Q{abs(hash(title)) % 100000}", "size": size, "views": views,
@@ -64,8 +65,8 @@ class FakeWikipedia:
     def search(self, query, *, limit=20, offset=0, sort="relevance"):
         self._check("search")
         self.calls.append(("search-query", query, sort, offset))
-        titles = [t for t, e in self.entries.items() if not e.get("hidden")][self._cursor : self._cursor + limit]
-        self._cursor += limit
+        titles = [t for t, e in self.entries.items() if not e.get("hidden")][self._cursor : self._cursor + min(limit, self.page)]
+        self._cursor += min(limit, self.page)
         return [SearchHit(t, abs(hash(t)) % 100000, self.entries[t]["size"], self.entries[t]["size"] // 9) for t in titles]
 
     def resolve(self, titles, excluded_categories):

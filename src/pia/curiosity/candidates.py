@@ -29,6 +29,7 @@ class FillReport:
     searched: int = 0
     skipped: dict[str, int] = field(default_factory=dict)
     ids: list[int] = field(default_factory=list)
+    failed: bool = False  # Wikipedia could not be reached: the caller should stop asking for this cycle
 
     def skip(self, reason: str) -> None:
         self.skipped[reason] = self.skipped.get(reason, 0) + 1
@@ -84,6 +85,7 @@ def fill_pool(conn: sqlite3.Connection, wiki: Wikipedia, config: CuriosityConfig
                     hits = wiki.search(query, limit=PAGE, offset=0, sort=sort)
             except WikipediaError as exc:
                 log.warning("Wikipedia search failed for %s: %s", slug, exc)
+                report.failed = True
                 return report
             report.searched += len(hits)
             keep = []
@@ -101,6 +103,7 @@ def fill_pool(conn: sqlite3.Connection, wiki: Wikipedia, config: CuriosityConfig
                 infos = wiki.resolve([hit.title for hit in keep], excluded)
             except WikipediaError as exc:
                 log.warning("Wikipedia lookup failed for %s: %s", slug, exc)
+                report.failed = True
                 return report
             sizes = {hit.title: hit.size for hit in keep}
             for info in infos:

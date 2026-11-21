@@ -187,7 +187,7 @@ def test_field_preferences_set_and_clear():
 
 def test_settings_default_and_persist():
     conn = make_db()
-    assert store.get_settings(conn) == {"exploration": "balanced", "sets_per_day": 3, "start_level": 3, "enabled": True}
+    assert store.get_settings(conn) == {"exploration": "balanced", "sets_per_day": 3, "start_level": 3, "enabled": False}
     store.put_setting(conn, "sets_per_day", 5)
     assert store.get_settings(conn)["sets_per_day"] == 5
     with pytest.raises(ValueError):

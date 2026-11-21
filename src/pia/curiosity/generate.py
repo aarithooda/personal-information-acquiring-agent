@@ -174,7 +174,8 @@ def generate(conn: sqlite3.Connection, concept_id: int, services: GenServices, n
         return GenResult("skipped", None, f"Wikipedia could not be read: {exc}"[:200])
     badge = concept["quality"].get("badge", "none")
     # The reference floor applies to a fresh fetch: a cached grounding keeps only citations that carry a link, so its count is not the article's.
-    if badge == "none" and not meta["cached"] and meta["reference_count"] < int(services.config.quality["min_refs"]):
+    # A concept the owner chose through Explore next is not held to the floor: it was asked for by name.
+    if badge == "none" and concept["origin"] != "related" and not meta["cached"] and meta["reference_count"] < int(services.config.quality["min_refs"]):
         store.set_concept_status(conn, concept_id, "rejected", now, reason=f"only {meta['reference_count']} references")
         conn.commit()
         return GenResult("rejected", None, f"only {meta['reference_count']} references")

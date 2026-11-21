@@ -15,7 +15,8 @@ CONCEPT_STATUSES = ("candidate", "screened", "rejected", "writing", "ready", "fa
 STALE_WRITING = timedelta(minutes=30)
 MAX_ATTEMPTS = 2
 
-SETTING_DEFAULTS = {"exploration": "balanced", "sets_per_day": 3, "start_level": 3, "enabled": True}
+# Curiosity is OFF until the owner switches it on: no network and no model spend happen before that (the plan's gate G4).
+SETTING_DEFAULTS = {"exploration": "balanced", "sets_per_day": 3, "start_level": 3, "enabled": False}
 
 
 def _row(row: sqlite3.Row | None, *json_columns: str) -> dict | None:

@@ -89,3 +89,30 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   derived events, so the rules can change without a data migration (the `read`, `bounce` and `revisit` event kinds the
   schema allows stay unused); (2) "round" for the target level is Python's round-half-to-even, which is symmetric around
   level 3 (one "Too easy" gives 3.5 and so level 4, one "Too advanced" gives 2.5 and so level 2).
+
+## M6. Composer, sets, worker step
+
+- Done: `curiosity/compose.py` (pure: target mix and the adaptive shift of at most one slot, one Thompson draw per arm per set,
+  the scores for Familiar/Next door and Far afield, greedy fill with the field, angle, theme and near-duplicate constraints,
+  shortfall hand-over, honest partial sets, interleaved page order, code-written margin notes), `curiosity/sets.py` (history
+  from the database, set storage, the daily allowance, card and set views), `curiosity/pipeline.py` (demand planning from two
+  simulated sets, field choice per order, the gated Wikipedia / screen / write step, Explore next) and one `_step("curiosity")`
+  in `worker.py`.
+- Tests: 31 in `test_curiosity_pipeline.py`, 21 in `test_curiosity_compose.py`, 19 in `test_curiosity_simulation.py`. The
+  simulation is the plan's 14.2 on a synthetic pool of 600 over 40 sets, through the real model, composer and storage. Measured
+  (fixed seeds): a loved field-and-angle pair rose from 0 of the first 4 sets to 6.2% of sets 12 to 15; a new love (economics from
+  set 10) was unestablished at set 9, established by set 25 and then only in Familiar or Next door slots; a field the owner
+  stopped liking fell from 10% of picks (sets 11 to 20) to 0% (sets 31 to 40); every one of the 40 Balanced sets in four scenarios
+  had 8 discoveries, at least 2 Far afield, at most 2 per field and 3 per angle; no concept or in-set theme repeated; no field took
+  more than 20% of Far afield slots; every run saw at least 18 of the 23 fields. Budget gating is tested for the global cap, the
+  own cap (counting spend not yet flushed), the per-cycle cap and a pool at its target, and a disabled cycle is identical to
+  today's (no extra stats key, no extra table touched).
+- Deviations: (1) Curiosity is OFF by default (`curiosity.enabled` false). The plan listed the setting without a default; an
+  opt-in default means no network or model spend happens before the owner's gate G4, and the worker adds nothing to a cycle
+  while it is off. (2) Near-duplicate ideas are detected by content-word overlap (at least three shared words and 60% of the
+  shorter text) in the pure composer, not by FTS bm25, so the composer needs no database and the check is deterministic and
+  calibrated on fixtures. (3) When a broad owner makes every remaining field look Familiar or Next door, Far afield falls back to
+  the discoveries from the fields the owner has seen least (recorded as `far_fallbacks` in the set's plan), so the Far-afield floor
+  holds; the simulation exposed this. (4) The pool is capped at its target plus one set, so a persistent shortfall in one dimension
+  cannot grow it without bound. (5) Explore next is not held to the 25-reference floor (the owner chose it by name); it is still
+  screened for suitability, grounded, written and verified.

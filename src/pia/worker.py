@@ -19,6 +19,8 @@ import httpx
 from pia.acquire import discovery
 from pia.acquire.runner import acquire
 from pia.config import DEFAULT_PROFILE, ConfigError, get_groq_api_key, get_jev_api_key, get_jev_model
+from pia.curiosity import pipeline as curiosity
+from pia.curiosity import store as curiosity_store
 from pia.http import USER_AGENT
 from pia.intel import jevfit, learn, opportunities, reader
 from pia.intel.assess import assess_pending
@@ -167,6 +169,11 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
                     break
             return written
         _step(stats, "briefs", do_briefs)
+
+    # PIA Curiosity (docs/curiosity/PLAN.md): off until the owner switches it on, and then it runs after the core steps, inside its
+    # own daily cap, so it can never starve assessment. While it is off this adds nothing to the cycle, not even a stats key.
+    if llm is not None and curiosity_store.get_settings(conn)["enabled"]:
+        _step(stats, "curiosity", lambda: curiosity.run(conn, services, llm, now, db_path=db_path))
 
     if fetch and _due(conn, "discovery_last", DISCOVERY_EVERY, now):
         def do_discovery():
