@@ -3,6 +3,7 @@
 import { html, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
 import {
+  FIELD_STATE_LABELS, fieldBar, fieldCaption, sortFields,
   ANGLE_LABELS, DIFFICULTY_OPTIONS, DIMENSION_NAMES, DwellTracker, EXPLORATION_OPTIONS, INTEREST_OPTIONS, LEVEL_NAMES, REPORT_REASONS, cardEyebrow, endOfSet, epistemicLabel, marginNoteParts, minutesText,
   setSummary, sourceHref, sourceLine, sourceTypeLabel, toggleChoice, verificationNote,
 } from "./curiosity-util.js";
@@ -421,5 +422,70 @@ export function Discovery({ boot, refreshBoot, route, id }) {
         <div><h3>Keys</h3><p class="written"><kbd>J</kbd> <kbd>K</kbd> next and previous, <kbd>S</kbd> save, <kbd>1</kbd> to <kbd>5</kbd> rate (when the question has focus).</p></div>
       </aside>
     </article>
+  </div>`;
+}
+
+// ---------- the Library's Discoveries tab ----------
+
+export function LibraryDiscoveries() {
+  const [filter, setFilter] = useState("saved");
+  const state = useLoad(() => (filter === "saved" ? api.curiositySaved() : api.curiosityOpened()), [filter]);
+  const [names, setNames] = useState({});
+  useEffect(() => { api.curiosityProfile().then((profile) => setNames(Object.fromEntries(profile.fields.map((field) => [field.slug, field.name]))), () => {}); }, []);
+  const list = state.data ? state.data.discoveries : [];
+  return html`<div>
+    <div class="toolbar"><${Segmented} label="Which discoveries" value=${filter} options=${[{ value: "saved", label: "Saved" }, { value: "opened", label: "Opened" }]} onChange=${setFilter} /></div>
+    ${state.error && html`<${ErrorNote} message=${state.error} retry=${state.reload} />`}
+    ${state.loading && !state.data && html`<${Skeleton} rows=${3} />`}
+    ${state.data && list.length === 0 && html`<${Empty} title=${filter === "saved" ? "No discoveries saved" : "No discoveries opened yet"}>${filter === "saved" ? "Save a discovery with the bookmark or the S key and it waits here." : "Discoveries you read appear here, newest first."}<//>`}
+    <ul class="feed">${list.map((card) => html`<li class="line compact cur-line" key=${card.id}><div class="t"><a href=${discoveryHref(card.id)}>${card.title}</a>
+      <small>${cardEyebrow(card, names[card.field])}${card.saved ? "  ·  saved" : ""}</small></div></li>`)}</ul>
+  </div>`;
+}
+
+// ---------- the Interests page's Curiosity tab ----------
+
+const PREFERENCES = [{ value: "less", label: "Less" }, { value: "", label: "Normal" }, { value: "more", label: "More" }, { value: "muted", label: "Mute" }];
+
+function Suggestion({ entry, onAccept }) {
+  return html`<div class="callout cur-suggest"><span>${entry.text}</span><button class="btn small primary" onClick=${() => onAccept(entry)}>${entry.kind === "raise_space" ? "Raise to Priority" : "Follow it"}</button></div>`;
+}
+
+export function CuriosityProfile({ refreshBoot }) {
+  const state = useLoad(() => api.curiosityProfile(), []);
+  const [asking, setAsking] = useState(false);
+  const data = state.data;
+  if (state.error) return html`<${ErrorNote} message=${state.error} retry=${state.reload} />`;
+  if (!data) return html`<${Skeleton} rows=${5} />`;
+  const fail = (failure) => toast(failure.message, { error: true });
+  const prefer = (field, value) => api.curiosityField(field.slug, value || null).then(state.reload, fail);
+  const setting = (change) => api.curiositySettings(change).then(() => { state.reload(); refreshBoot(); }, fail);
+  const accept = async (entry) => {
+    try {
+      if (entry.kind === "raise_space") await api.weighDomain(entry.domain, 1.5); else await api.rateTopic(entry.topic_id, 2);
+      toast(entry.kind === "raise_space" ? `${entry.domain_name} is now a priority space` : `Following ${entry.topic_name}`);
+      state.reload(); refreshBoot();
+    } catch (failure) { fail(failure); }
+  };
+  const reset = async () => { try { await api.curiosityReset(); setAsking(false); toast("Curiosity learning reset. Your saved discoveries and history are kept."); state.reload(); } catch (failure) { fail(failure); } };
+  const s = data.settings;
+  return html`<div>
+    ${data.suggestions.map((entry) => html`<${Suggestion} entry=${entry} onAccept=${accept} />`)}
+    <section class="panel"><h2>How Curiosity chooses</h2><p class="hint">Curiosity learns separately from your news feeds: what you enjoy here never changes Today. When one of its interests grows strong enough, PIA suggests it above and you decide.</p>
+      <div class="form-row"><${Segmented} label="How adventurous" value=${s.exploration} options=${EXPLORATION_OPTIONS} onChange=${(value) => setting({ exploration: value })} /></div>
+      <div class="range-row"><label for="spd">Sets a day</label><input id="spd" type="range" min="1" max="5" value=${s.sets_per_day} onChange=${(event) => setting({ sets_per_day: Number(event.target.value) })} /><output>${s.sets_per_day}</output></div>
+      <div class="range-row"><label for="lvl">Starting level</label><input id="lvl" type="range" min="1" max="5" value=${s.start_level} onChange=${(event) => setting({ start_level: Number(event.target.value) })} /><output>${s.start_level}</output></div>
+      <p class="hint">${LEVEL_NAMES[s.start_level]}. Each field adapts from your difficulty feedback.</p>
+      <label class="toggle"><input type="checkbox" checked=${s.enabled} onChange=${(event) => setting({ enabled: event.target.checked })} />Write new discoveries in the background</label></section>
+    <section class="panel"><h2>Fields</h2><p class="hint">The bar is how much you seem to enjoy a field, with a quiet band for how sure PIA is. More and Less nudge it; Mute removes the field from every set.</p>
+      <div class="cur-fields">${sortFields(data.fields).map((field) => { const bar = fieldBar(field); return html`<div class=${"cur-field " + field.state} key=${field.slug}>
+        <div class="nm"><b>${field.name}</b><small>${fieldCaption(field)}</small></div>
+        <div class="bar" role="img" aria-label=${`${field.name}: ${bar.mean} out of 100, between ${bar.low} and ${bar.high}`}><i class="band" style=${{ left: bar.low + "%", width: Math.max(1, bar.high - bar.low) + "%" }}></i><i class="mean" style=${{ left: bar.mean + "%" }}></i></div>
+        <${Segmented} label=${`Preference for ${field.name}`} value=${field.preference || ""} options=${PREFERENCES} onChange=${(value) => prefer(field, value)} /></div>`; })}</div></section>
+    <section class="panel"><h2>What works for you</h2>
+      <p class="summary-line">Angles: ${data.angles.length ? data.angles.map((a) => `${ANGLE_LABELS[a.slug]} (${Math.round(a.mean * 100)})`).join(", ") : "nothing learned yet"}.</p>
+      <p class="summary-line">Themes: ${data.themes.length ? data.themes.map((t) => t.slug.replace(/-/g, " ")).join(", ") : "nothing learned yet"}.</p></section>
+    <section class="panel"><h2>Reset</h2><p class="hint">Clears ratings and reading behaviour so Curiosity starts again from your spaces. Saved discoveries, history and your field choices stay.</p>
+      ${asking ? html`<${InlineConfirm} message="Reset what Curiosity has learned? This cannot be undone." confirmLabel="Reset learning" onConfirm=${reset} onCancel=${() => setAsking(false)} />` : html`<div><button class="btn danger" onClick=${() => setAsking(true)}>Reset Curiosity learning</button></div>`}</section>
   </div>`;
 }

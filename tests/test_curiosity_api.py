@@ -511,3 +511,52 @@ def test_a_curiosity_session_leaves_the_main_feeds_byte_identical(world):
     client.put("/api/curiosity/settings", json={"exploration": "adventurous", "enabled": True})
     client.post("/api/curiosity/sets")
     assert snapshot() == before and main_snapshot(conn) == rows_before
+
+
+# ---------- suggestions to the main profile (9.4) ----------
+
+
+def liked_in_field(world, field, count, themes=("t",), days_ago=3):
+    conn = world["conn"]
+    when = NOW - timedelta(days=days_ago)
+    for n in range(count):
+        cid = concept(conn, key=f"wd:Q{5000 + hash(field) % 500 + n}", title=f"{field} idea {n}", field=field)
+        did = store.create_discovery(conn, cid, discovery_data(title=f"{field} idea {n}", field=field, themes=list(themes), angle=CONFIG.angles[n % 8]), [], NOW)
+        store.set_feedback(conn, did, when, interest="very")
+    conn.commit()
+
+
+def test_a_raise_space_suggestion_appears_for_an_emerging_linked_field_and_clears_only_through_the_existing_endpoint(world):
+    conn, client = world["conn"], world["client"]
+    conn.execute("INSERT INTO domains (slug, name, short, weight) VALUES ('economics', 'Economics', 'Economics', 1.0)")
+    conn.commit()
+    liked_in_field(world, "economics", 3)
+    before = main_snapshot(conn)
+    suggestions = client.get("/api/curiosity/profile").json()["suggestions"]
+    assert [s["kind"] for s in suggestions] == ["raise_space"] and suggestions[0]["domain"] == "economics" and "Raise Economics to Priority" in suggestions[0]["text"] and suggestions[0]["count"] == 3
+    assert main_snapshot(conn) == before and conn.execute("SELECT weight FROM domains WHERE slug = 'economics'").fetchone()[0] == 1.0  # nothing moved on its own
+    assert client.put("/api/domains/economics", json={"weight": 1.5}).status_code == 200  # the owner's click: the existing function
+    assert client.get("/api/curiosity/profile").json()["suggestions"] == []
+
+
+def test_a_theme_enjoyed_four_times_that_matches_a_topic_suggests_following_it(world):
+    conn, client = world["conn"], world["client"]
+    conn.execute("INSERT INTO topics (slug, name, kind, created_at) VALUES ('game-theory', 'Game theory', 'topic', ?)", (NOW.isoformat(),))
+    conn.commit()
+    liked_in_field(world, "strategy", 3, themes=("game-theory",))
+    assert [s for s in client.get("/api/curiosity/profile").json()["suggestions"] if s["kind"] == "follow_topic"] == []  # three is not enough
+    liked_in_field(world, "mathematics", 1, themes=("game-theory",))
+    follow = [s for s in client.get("/api/curiosity/profile").json()["suggestions"] if s["kind"] == "follow_topic"]
+    assert len(follow) == 1 and follow[0]["topic_name"] == "Game theory" and follow[0]["count"] == 4
+    topic_id = follow[0]["topic_id"]
+    assert conn.execute("SELECT level FROM topics WHERE id = ?", (topic_id,)).fetchone()[0] is None
+    assert client.put(f"/api/topics/{topic_id}", json={"level": 2}).status_code == 200
+    assert [s for s in client.get("/api/curiosity/profile").json()["suggestions"] if s["kind"] == "follow_topic"] == []
+
+
+def test_no_suggestion_for_a_space_that_is_already_a_priority(world):
+    conn, client = world["conn"], world["client"]
+    conn.execute("INSERT INTO domains (slug, name, short, weight) VALUES ('economics', 'Economics', 'Economics', 1.5)")
+    conn.commit()
+    liked_in_field(world, "economics", 3)
+    assert client.get("/api/curiosity/profile").json()["suggestions"] == []

@@ -437,7 +437,7 @@ const PAGES = [
 export function Palette({ onClose, domains }) {
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(0);
-  const [found, setFound] = useState({ items: [], busy: false });
+  const [found, setFound] = useState({ items: [], discoveries: [], busy: false });
   const input = useRef(null);
   const box = useRef(null);
   useOverlay("palette", onClose, box);
@@ -445,13 +445,13 @@ export function Palette({ onClose, domains }) {
   const ql = q.toLowerCase().trim();
 
   useEffect(() => {
-    if (ql.length < 2) { setFound({ items: [], busy: false }); return undefined; }
+    if (ql.length < 2) { setFound({ items: [], discoveries: [], busy: false }); return undefined; }
     let live = true;
     setFound((now) => ({ ...now, busy: true }));
     const timer = setTimeout(() => {
-      api.items({ q: ql, limit: 6, view: "relevance" }).then(
-        (page) => live && setFound({ items: page.items, busy: false }),
-        () => live && setFound({ items: [], busy: false }),
+      Promise.all([api.items({ q: ql, limit: 6, view: "relevance" }), api.curiositySearch(ql).catch(() => ({ results: [] }))]).then(
+        ([page, cur]) => live && setFound({ items: page.items, discoveries: cur.results, busy: false }),
+        () => live && setFound({ items: [], discoveries: [], busy: false }),
       );
     }, 200);
     return () => { live = false; clearTimeout(timer); };
@@ -468,6 +468,9 @@ export function Palette({ onClose, domains }) {
       group: "Items", label: html`<${Highlight} text=${item.title} q=${q} />`, sub: `${KIND_LABELS[item.kind] || "Item"}, ${item.source}`, serif: true, icon: item.kind,
       run: () => { const route = parseRoute(location.hash); location.hash = itemHref(route, item.id); },
     });
+  }
+  for (const found_ of found.discoveries || []) {
+    options.push({ group: "Discoveries", label: html`<${Highlight} text=${found_.title} q=${q} />`, sub: `Curiosity, ${found_.field_name}`, serif: true, icon: "compass", run: () => go(["curiosity", "d", String(found_.id)]) });
   }
   const shown = ql ? options : options.slice(0, 9);
   useEffect(() => setSel(0), [q]);

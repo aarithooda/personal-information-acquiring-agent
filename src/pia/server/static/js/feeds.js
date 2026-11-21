@@ -1,4 +1,5 @@
 // Lists of items: the Spaces index, a Space, a Topic, the Library and Search.
+import { LibraryDiscoveries } from "./curiosity.js";
 import { html, useCallback, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
 import { ChipGroup, Empty, ErrorNote, Icon, Line, Menu, Row, Skeleton, Tabs, Toggle, go, hueStyle, itemHref, loadSpaceTops, setReadingContext, toast, useItemActions, useItemSync, useLoad, useTriage } from "./ui.js";
@@ -190,19 +191,20 @@ const LIBRARY_EMPTY = {
 };
 
 export function Library({ boot, refreshBoot, route }) {
-  const tab = LIBRARY[route.query.tab] ? route.query.tab : "saved";
-  const feed = usePagedItems(LIBRARY[tab].params);
+  const tab = LIBRARY[route.query.tab] || route.query.tab === "discoveries" ? route.query.tab : "saved";
+  const feed = usePagedItems(tab === "discoveries" ? null : LIBRARY[tab].params);
   const [totals, setTotals] = useState({});
   useEffect(() => { if (!feed.loading && !feed.error) setTotals((current) => ({ ...current, [tab]: feed.total })); }, [feed.total, feed.loading, tab]);
   const act = useItemActions(feed.patchItems, refreshBoot);
-  const visible = feed.items.filter(LIBRARY[tab].keep);
+  const visible = tab === "discoveries" ? [] : feed.items.filter(LIBRARY[tab].keep);
   const href = (item) => itemHref(route, item.id);
-  const [cursor] = useTriage(visible, act, href);
+  const [cursor] = useTriage(visible, act, href, tab !== "discoveries");
   useEffect(() => { setReadingContext(visible.map((item) => item.id), "Library"); });
   const count = (name) => (name === "saved" ? boot.counts.saved : totals[name]);
 
   let body;
-  if (feed.error) body = html`<${ErrorNote} message=${feed.error} retry=${feed.reload} />`;
+  if (tab === "discoveries") body = html`<${LibraryDiscoveries} />`;
+  else if (feed.error) body = html`<${ErrorNote} message=${feed.error} retry=${feed.reload} />`;
   else if (feed.loading && !feed.items.length) body = html`<${Skeleton} rows=${4} />`;
   else if (!visible.length) body = html`<${Empty} title=${LIBRARY_EMPTY[tab][0]} action=${tab === "saved" ? html`<a class="btn" href="#/">Go to Today</a>` : null}>${LIBRARY_EMPTY[tab][1]}<//>`;
   else body = html`<ul class="feed">${visible.map((item, index) => html`<${Row} key=${item.id} item=${item} href=${href(item)} act=${act} cursor=${cursor === index} showSpace=${true} />`)}</ul>`;
@@ -210,10 +212,10 @@ export function Library({ boot, refreshBoot, route }) {
   return html`<div class="page">
     <header class="page-head"><h1>Library</h1><p>What you kept, what you have read, and what you set aside. Saved items stay until you remove them.</p></header>
     <${Tabs} value=${tab} onChange=${(value) => setQuery(route, { tab: value === "saved" ? undefined : value })}
-      tabs=${[["saved", "Saved"], ["read", "Read"], ["dismissed", "Dismissed"]].map(([value, label]) => ({ value, label, count: count(value) }))} />
-    <h2 class="sr">${tab === "saved" ? "Saved items" : tab === "read" ? "Items you have read" : "Dismissed items"}</h2>
+      tabs=${[["saved", "Saved"], ["read", "Read"], ["dismissed", "Dismissed"], ["discoveries", "Discoveries"]].map(([value, label]) => ({ value, label, count: count(value) }))} />
+    <h2 class="sr">${tab === "saved" ? "Saved items" : tab === "read" ? "Items you have read" : tab === "discoveries" ? "Curiosity discoveries" : "Dismissed items"}</h2>
     ${body}
-    <${MoreButton} feed=${feed} />
+    ${tab !== "discoveries" && html`<${MoreButton} feed=${feed} />`}
   </div>`;
 }
 

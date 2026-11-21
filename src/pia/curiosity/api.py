@@ -332,7 +332,30 @@ def build_router(database: Callable[[], AbstractContextManager[sqlite3.Connectio
         }
 
     def suggestions(conn, profile) -> list[dict]:
-        return []  # main-profile suggestions arrive with the Interests integration (M9)
+        """Things Curiosity noticed that the main profile could use. READ-ONLY: nothing here changes the main profile. Accepting
+        one is the owner's click on the existing endpoints (PUT /api/domains/{slug}, PUT /api/topics/{id}), never a side effect (9.4)."""
+        out = []
+        weights = {row["slug"]: (row["name"], row["weight"]) for row in conn.execute("SELECT slug, name, weight FROM domains")}
+        priority = float(config.priors["priority_weight"])
+        for slug, state in profile.fields.items():
+            if not state.emerging:
+                continue
+            for domain in config.fields[slug].domains:
+                if domain in weights and weights[domain][1] < priority:
+                    count = profile.positives.get(slug, 0)
+                    out.append({"kind": "raise_space", "field": slug, "field_name": config.fields[slug].name, "domain": domain, "domain_name": weights[domain][0], "count": count,
+                                "text": f"You've enjoyed {count} discoveries in {config.fields[slug].name}. Raise {weights[domain][0]} to Priority in your spaces?"})
+                    break
+        liked: dict[str, int] = {}
+        for row in conn.execute("SELECT d.themes FROM cur_feedback f JOIN cur_discoveries d ON d.id = f.discovery_id WHERE f.interest IN ('very', 'interesting')"):
+            for theme in json.loads(row["themes"]):
+                liked[theme] = liked.get(theme, 0) + 1
+        topics = {row["name"].lower(): row for row in conn.execute("SELECT id, name, level FROM topics")}
+        for theme, count in sorted(liked.items(), key=lambda pair: -pair[1]):
+            topic = topics.get(theme.replace("-", " "))
+            if count >= 4 and topic is not None and (topic["level"] is None or topic["level"] < 2):
+                out.append({"kind": "follow_topic", "topic_id": topic["id"], "topic_name": topic["name"], "count": count, "text": f"You've enjoyed {count} discoveries about {topic['name']}. Follow the topic {topic['name']}?"})
+        return out
 
     @router.get("/profile")
     def get_profile():

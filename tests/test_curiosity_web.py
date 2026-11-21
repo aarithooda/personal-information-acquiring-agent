@@ -188,3 +188,17 @@ def test_discovery_pages_record_reading_time_only_through_the_tracker():
     assert "new DwellTracker()" in text and "visibilitychange" in text and "pagehide" in text and "curiosityEvent(d.id, payload, true)" in text
     api = (JS / "api.js").read_text(encoding="utf-8")
     assert "keepalive" in api and "/api/curiosity/discoveries/${id}/events" in api
+
+
+def test_the_integrations_are_wired_into_library_palette_interests_and_system():
+    feeds = (JS / "feeds.js").read_text(encoding="utf-8")
+    assert '["discoveries", "Discoveries"]' in feeds and "LibraryDiscoveries" in feeds
+    ui = (JS / "ui.js").read_text(encoding="utf-8")
+    assert "curiositySearch" in ui and '"Discoveries"' in ui
+    manage = (JS / "manage.js").read_text(encoding="utf-8")
+    assert '["curiosity", "Curiosity"]' in manage and "CuriosityProfile" in manage and "data.curiosity" in manage and "curiosity_write" in manage
+    text = (JS / "curiosity.js").read_text(encoding="utf-8")
+    # a suggestion changes the main profile only through the existing calls, and only from a click
+    accept = text.split("const accept = async", 1)[1].split("const reset", 1)[0]
+    assert "api.weighDomain(entry.domain, 1.5)" in accept and "api.rateTopic(entry.topic_id, 2)" in accept
+    assert "onClick=${() => onAccept(entry)}" in text

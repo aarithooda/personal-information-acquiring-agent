@@ -157,3 +157,20 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
 - Deviations: Temml's IIFE build (`temml.min.js`, loaded as a classic script on demand) replaces the plan's ESM, to ship the
   168 KB minified file; style attributes Temml sets through the DOM are not CSP violations (SPIKE.md). The Explore next progress
   text is covered by code but was not driven live in the browser (it needs a model); its API path is tested.
+
+## M9. Integration
+
+- Done: the Library **Discoveries** tab (Saved and Opened), discovery results in the search palette (merged from
+  `GET /api/curiosity/search`), the Interests **Curiosity** tab (suggestions, exploration, sets a day, starting level, on/off,
+  every field with a mean bar and uncertainty band and More/Less/Mute, top angles and themes, confirmed reset), main-profile
+  suggestions in `GET /api/curiosity/profile`, and a Curiosity block and task names on the System page.
+- Suggestions (9.4): an *emerging* field linked to a space that is not yet a priority offers "Raise to Priority"; a theme enjoyed
+  four times that matches an existing topic not yet followed offers "Follow it". They are computed read-only. Accepting calls the
+  existing `PUT /api/domains/{slug}` or `PUT /api/topics/{id}` from a click; tests prove the main tables are unchanged by reading
+  them and that the suggestion clears only after the click.
+- Tests: 4 API tests (suggestions) and 1 web test (wiring). Browser (scratch DB): Interests Curiosity tab, Library Discoveries
+  tab and System page pass axe with zero violations at 1440 px light, no console errors; the palette lists discoveries; muting a
+  field in the UI struck it through and persisted.
+- Deviations: the plan said the search endpoint "gains discovery results"; a separate endpoint is used (M7 note). The raise-space
+  suggestion needs a field linked to a space in `config/curiosity.toml`; fields with no linked space (for example linguistics)
+  can only produce the follow-topic suggestion.

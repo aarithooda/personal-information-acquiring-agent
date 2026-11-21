@@ -1,4 +1,5 @@
 // The pages that manage PIA rather than read from it: Interests, Sources and Settings.
+import { CuriosityProfile } from "./curiosity.js";
 import { html, useEffect, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
 import { ChipGroup, Empty, ErrorNote, Icon, InlineConfirm, Segmented, ShortcutTable, Skeleton, Tabs, Toggle, applyTheme, go, hueStyle, toast, useLoad } from "./ui.js";
@@ -29,7 +30,7 @@ function RateRow({ topic, onRate, withMute = true, meta }) {
 }
 
 export function Interests({ refreshBoot, route }) {
-  const tab = ["rate", "learned"].includes(route.query.tab) ? route.query.tab : "weighting";
+  const tab = ["rate", "learned", "curiosity"].includes(route.query.tab) ? route.query.tab : "weighting";
   const { data, error, reload, patch } = useLoad(() => api.profile(), []);
   const [newTopic, setNewTopic] = useState("");
   const [space, setSpace] = useState(null);
@@ -77,7 +78,7 @@ export function Interests({ refreshBoot, route }) {
   const current = data.onboarding.find((entry) => entry.slug === (space || (data.onboarding[0] && data.onboarding[0].slug)));
 
   return html`<div class="page"><div class="settings-layout">
-    <${SubNav} label="Interests sections" path=${["interests"]} value=${tab} items=${[["weighting", "Weighting"], ["rate", "Rate topics"], ["learned", "Learned"]]} />
+    <${SubNav} label="Interests sections" path=${["interests"]} value=${tab} items=${[["weighting", "Weighting"], ["rate", "Rate topics"], ["learned", "Learned"], ["curiosity", "Curiosity"]]} />
     <div>
       <header class="page-head flush"><h1>Interests</h1><p>What PIA believes you care about. Every rating here changes ranking, the daily briefing and notifications from the next cycle.</p></header>
       ${tab === "weighting" && html`
@@ -97,6 +98,7 @@ export function Interests({ refreshBoot, route }) {
           <div>${current && current.topics.map((topic) => html`<${RateRow} key=${topic.id} topic=${topic} onRate=${rate} />`)}</div></section>
         ${data.suggested.length > 0 && html`<section class="panel"><h2>Noticed by PIA</h2><p class="hint">These keep appearing in what you receive. Rate one and it starts to count.</p>
           ${data.suggested.map((topic) => html`<${RateRow} key=${topic.id} topic=${topic} onRate=${rate} withMute=${false} meta=${plural(topic.item_count, "item") + (topic.domain ? `, ${topic.domain}` : "")} />`)}</section>`}`}
+      ${tab === "curiosity" && html`<${CuriosityProfile} refreshBoot=${refreshBoot} />`}
       ${tab === "learned" && html`
         <section class="panel"><h2>Learned from what you do</h2><p class="hint">Saving, liking and opening nudge a topic up; dismissing and “not relevant” nudge it down. Learned values fade slowly and never override a rating you set.</p>
           ${data.signals.length > 0 && html`<p class="hint">So far: ${data.signals.map((signal) => `${signal.n} ${SIGNAL_NAMES[signal.kind] || signal.kind}`).join(", ")}.</p>`}
@@ -384,7 +386,8 @@ function AppearanceTab() {
   </div>`;
 }
 
-const TASKS = { assess: "Assessing new items", brief: "Writing briefs", extract: "Extracting opportunities", source_eval: "Evaluating sources", fit: "Personal-fit judgement (Jev)" };
+const TASKS = { assess: "Assessing new items", brief: "Writing briefs", extract: "Extracting opportunities", source_eval: "Evaluating sources", fit: "Personal-fit judgement (Jev)",
+  curiosity_screen: "Curiosity: screening candidates", curiosity_ideate: "Curiosity: bridge ideas", curiosity_write: "Curiosity: writing discoveries", curiosity_verify: "Curiosity: checking discoveries" };
 
 function runSummary(stats) {
   const parts = [];
@@ -416,6 +419,8 @@ function SystemTab({ refreshBoot }) {
           return html`<tr key=${entry.id || entry.started_at}><td>${dateTime(entry.started_at)}</td><td class="num">${seconds === null ? "Running" : `${seconds}s`}</td>
             <td>${entry.error ? html`<span class="health unhealthy"><i></i>Problem</span> ${entry.error.slice(0, 160)}` : runSummary(stats)}</td></tr>`;
         })}</tbody></table></div></section>
+    ${data.curiosity && html`<section class="panel"><h2>Curiosity</h2>
+      <p class="summary-line">${data.curiosity.enabled ? "On." : "Switched off."} <b>${data.curiosity.pool.ready}</b> discoveries ready, <b>${data.curiosity.pool.screened}</b> screened and waiting, <b>${data.curiosity.generated_7d}</b> written in the last 7 days, <b>${data.curiosity.failed_7d}</b> failed, <b>${data.curiosity.rejected_7d}</b> rejected, <b>${data.curiosity.removed_statements_7d}</b> statements removed by checking, <b>${data.curiosity.withdrawn}</b> withdrawn by you. Spent today <b>${usd(data.curiosity.spend_today_usd)}</b> of its ${usd(data.budget.curiosity_daily_usd)} cap.</p></section>`}
     <section class="panel"><h2>Sources</h2>
       <p class="summary-line">${Object.entries(data.sources).map(([state, n], index) => html`${index ? ", " : ""}<b>${n}</b> ${(HEALTH[state] || state).toLowerCase()}`)}. <a class="textlink" href="#/sources">Manage sources</a></p></section>
     <section class="panel"><h2>Models and cost</h2>
