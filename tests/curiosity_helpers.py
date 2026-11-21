@@ -112,3 +112,12 @@ class FakeWikipedia:
 
 
 __all__ = ["ARTICLES", "FIXTURES", "NOW", "FakeWikipedia", "ImageInfo", "fixture_html", "fixture_json", "json_response", "negatives", "wiki_client"]
+
+
+MAIN_TABLES = ("domains", "topics", "items", "item_topics", "item_domains", "item_sources", "judgements", "briefs", "item_texts", "relations", "feedback", "events",
+               "notifications", "opportunities", "sources", "organisations")
+
+
+def main_snapshot(conn) -> dict:
+    """Every row of every table the main feeds own. Curiosity must leave all of it exactly as it was."""
+    return {table: [tuple(row) for row in conn.execute(f"SELECT * FROM {table} ORDER BY 1, 2")] for table in MAIN_TABLES}

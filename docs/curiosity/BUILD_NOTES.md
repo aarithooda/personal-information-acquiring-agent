@@ -70,3 +70,22 @@ A running log of the autonomous build (Sonnet), one entry per milestone: what wa
   so nothing about the owner needs to leave the machine); (3) a deterministically flagged block survives only if the model
   marks it supported, exactly as 7.6 says, and a claim the model skipped is treated as "partly", never as supported;
   (4) the stored `minutes` is computed from the words kept (230 per minute), not the model's estimate.
+
+## M5. Interest model and signals
+
+- Done: `curiosity/model.py`, a pure module (plus a read-only loader): Beta arms for fields, angles and themes; priors from the
+  main profile (priority space or highly rated topic: (4, 2); linked: (2, 1.6); unlinked: (1.5, 1.5); hidden: (1, 2); owner
+  more/less/muted); evidence from ratings and from behaviour derived from the raw events (open, engaged read, deep read, bounce,
+  revisit, save/unsave, source click, related click, impressions with a per-field rolling cap), spread over primary field,
+  secondary fields, angle and themes, each decayed with a 120-day half-life; established/emerging/exploring states; per-field
+  difficulty; the popularity penalty; dimensions computed at composition time; Thompson draws; and the rating satisfaction used
+  by the adaptive mix. Nothing is stored: the profile is recomputed from current rows, so undo is exact.
+- Tests: 44 in `test_curiosity_model.py` and 4 in `test_curiosity_isolation.py`. Undo exactness is tested against a real
+  database (rate then clear, change a rating, save then unsave, reset learning). 50 ignored impressions move a field less
+  than one "Not interesting". The isolation tests prove: no Curiosity code imports Discussions; only `worker.py` and
+  `server/app.py` import Curiosity; no Curiosity SQL writes a table outside `cur_*` (apart from `settings`); and a whole
+  Curiosity session (fill, screen, write, verify, rate, save, prefer, profile) leaves every main-feed table byte-identical.
+- Deviations: (1) read, bounce and revisit are derived from raw events when the profile is built rather than stored as
+  derived events, so the rules can change without a data migration (the `read`, `bounce` and `revisit` event kinds the
+  schema allows stay unused); (2) "round" for the target level is Python's round-half-to-even, which is symmetric around
+  level 3 (one "Too easy" gives 3.5 and so level 4, one "Too advanced" gives 2.5 and so level 2).
