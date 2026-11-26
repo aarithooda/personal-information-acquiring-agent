@@ -349,6 +349,7 @@ class _Collector(HTMLParser):
         self._in_refs = 0  # depth inside the references <ol>
         self._entry: dict | None = None
         self._skip = 0  # inside <style>
+        self._note = 0  # depth inside a hatnote ("For other uses, see..."), whose links are not related concepts
         self._cite_class = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
@@ -378,7 +379,9 @@ class _Collector(HTMLParser):
                 elif tag == "span" and "Z3988" in classes:
                     self._entry["coins"] = a.get("title", "")
             return
-        if tag == "a" and a.get("rel") == "mw:WikiLink":
+        if tag == "div" and (self._note or "hatnote" in classes):
+            self._note += 1
+        if tag == "a" and a.get("rel") == "mw:WikiLink" and not self._note:
             title = _title_from_href(a.get("href", ""))
             if title:
                 self.links[title] = self.links.get(title, 0) + 1
@@ -387,6 +390,8 @@ class _Collector(HTMLParser):
         if tag == "style":
             self._skip = max(0, self._skip - 1)
             return
+        if tag == "div" and self._note and not self._in_refs:
+            self._note -= 1
         if self._in_refs:
             if tag == "li" and self._in_refs == 1 and self._entry is not None:
                 self.entries.append(self._entry)

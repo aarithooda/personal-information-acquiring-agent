@@ -294,3 +294,9 @@ def test_a_json_answer_with_a_broken_body_is_a_wikipedia_error_not_a_crash():
 def test_one_shared_client_per_http_client_keeps_the_pacing():
     http = httpx.Client(transport=httpx.MockTransport(lambda r: json_response({})))
     assert w.shared(http) is w.shared(http) and w.shared(http) is not w.shared(httpx.Client(transport=httpx.MockTransport(lambda r: json_response({}))))
+
+
+def test_links_in_a_hatnote_are_not_related_concepts():
+    html = ('<div role="note" class="hatnote navigation-not-searchable">For the footballer, see <a rel="mw:WikiLink" href="./Someone_(footballer)">him</a>.<div><a rel="mw:WikiLink" href="./Nested">n</a></div></div>'
+            '<div><p><a rel="mw:WikiLink" href="./Real_concept">real</a></p></div>')
+    assert w.parse_article(html).links == ["Real concept"]
