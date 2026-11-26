@@ -71,10 +71,11 @@ def fill_pool(conn: sqlite3.Connection, wiki: Wikipedia, config: CuriosityConfig
     report = FillReport()
     base = field_query(config, slug)
     excluded = list(config.quality["excluded_categories"])
-    for tier in (1, 2):
+    # Half from Featured and Good, the rest from the most-linked articles; tier 1 tops up only if tier 2 runs dry.
+    for tier, goal in ((1, (want + 1) // 2), (2, want), (1, want)):
         for _ in range(MAX_PAGES):
-            if report.added >= want:
-                return report
+            if report.added >= goal:
+                break
             if tier == 1:
                 query, sort, offset = f'{base} hastemplate:"{rng.choice(BADGES)}"', "random", 0
             else:
@@ -130,7 +131,7 @@ def fill_pool(conn: sqlite3.Connection, wiki: Wikipedia, config: CuriosityConfig
                     report.ids.append(concept_id)
                 else:
                     report.skip("duplicate")
-                if report.added >= want:
+                if report.added >= goal:
                     break
             conn.commit()
     return report

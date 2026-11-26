@@ -179,7 +179,7 @@ def test_one_pass_finds_screens_and_writes_and_records_usage_under_curiosity_tas
 def test_repeated_cycles_fill_the_pool_toward_its_target_and_stop():
     conn = make_db()
     services = make_services(model_for_pipeline(), conn=conn, budget={"curiosity_daily_usd": 50.0, "daily_usd": 100.0})
-    wiki = wiki_with(60)
+    wiki = wiki_with(240)  # the fake serves each search hit once, and a fill now samples both tiers
     readies = []
     for cycle in range(8):
         result = run_step(conn, services, wiki, now=NOW + timedelta(minutes=10 * cycle))

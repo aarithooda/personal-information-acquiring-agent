@@ -101,3 +101,16 @@ def test_rate_limits_are_retried_then_succeed():
 
 def test_both_failure_kinds_are_llm_errors_so_existing_handlers_still_catch_them():
     assert issubclass(LLMUnavailable, LLMError) and issubclass(LLMBadOutput, LLMError)
+
+
+@pytest.mark.parametrize("status,body,expected", [
+    (400, '{"error":{"code":"json_validate_failed"}}', LLMBadOutput),
+    (413, '{"error":{"message":"Request too large"}}', LLMBadOutput),
+    (400, '{"error":{"code":"model_decommissioned"}}', LLMUnavailable),
+    (401, '{"error":{"code":"invalid_api_key"}}', LLMUnavailable),
+])
+def test_a_refusal_about_the_request_itself_is_bad_output_not_an_outage(status, body, expected):
+    http = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(status, text=body)))
+    client = GroqClient("test-key", http, sleep=lambda seconds: None)
+    with pytest.raises(expected):
+        client.complete_json(model="m", system="s", user="u", schema_name="n", schema={})

@@ -19,9 +19,10 @@ class SourceError(Exception):
     """A request could not be completed. `status` is the HTTP status of the last response, or None if there
     was none (network failure). Callers use it to tell "the server refused this request" from "the server is down"."""
 
-    def __init__(self, message: str, status: int | None = None):
+    def __init__(self, message: str, status: int | None = None, body: str = ""):
         super().__init__(message)
         self.status = status
+        self.body = body  # the start of a refusal's response body; never part of the message, never logged
 
 
 def _retry_delay(response: httpx.Response | None, attempt: int, max_wait: float) -> float:
@@ -68,7 +69,7 @@ def request_with_retry(
             last_status = response.status_code
             retryable = response.status_code == 429 or response.status_code >= 500
             if not retryable:
-                raise SourceError(f"{url}: {last_problem}", status=response.status_code)
+                raise SourceError(f"{url}: {last_problem}", status=response.status_code, body=response.text[:2000])
 
         if attempt < retries:
             delay = _retry_delay(response, attempt, max_wait)

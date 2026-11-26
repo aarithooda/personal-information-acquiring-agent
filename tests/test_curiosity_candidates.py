@@ -125,3 +125,12 @@ def test_the_pool_fill_calls_no_model():
     wiki.add("Braess's paradox", key="wd:Q1")
     fill(conn, wiki)
     assert conn.execute("SELECT COUNT(*) FROM llm_usage").fetchone()[0] == 0
+
+
+def test_a_small_fill_takes_from_both_tiers_not_only_featured_and_good():
+    conn, wiki = make_db(), FakeWikipedia()
+    for n in range(12):
+        wiki.add(f"Concept number {n}", key=f"wd:Q{200 + n}")
+    report = fill(conn, wiki, want=4)
+    tiers = sorted(store.get_concept(conn, i)["quality"]["tier"] for i in report.ids)
+    assert tiers == [1, 1, 2, 2]

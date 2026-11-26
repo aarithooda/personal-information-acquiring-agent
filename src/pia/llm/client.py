@@ -104,6 +104,13 @@ class GroqClient:
                 sleep=self._sleep,
             )
         except SourceError as exc:
+            # Two refusals are about THIS request, not about Groq: in strict mode an answer that breaks the schema comes back as a
+            # 400 (json_validate_failed), and a request over the per-minute token limit as a 413. Both are bad output, so the
+            # caller can split a batch or count an attempt instead of retrying the same request for ever.
+            if exc.status == 413:
+                raise LLMBadOutput(f"Groq refused the request as too large: {exc}") from exc
+            if exc.status == 400 and "json_validate_failed" in exc.body:
+                raise LLMBadOutput(f"Groq reported an answer that does not match the schema: {exc}") from exc
             raise LLMUnavailable(f"Groq request failed: {exc}") from exc
         try:  # token counts for the platform's cost meter; absent or odd usage is simply not recorded
             usage = response.json().get("usage") or {}

@@ -115,6 +115,8 @@ def main() -> None:
     parser.add_argument("--review", type=int, default=16, help="discoveries for the quality review")
     parser.add_argument("--pool", type=int, default=24, help="ready discoveries to reach if the cap allows")
     parser.add_argument("--field-count", type=int, default=18)
+    parser.add_argument("--per-field", type=int, default=4, help="candidates to find per field in a round")
+    parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--fake", action="store_true", help="scripted model, no cost")
     parser.add_argument("--key-root", type=Path, help="folder holding the .env with GROQ_API_KEY")
     args = parser.parse_args()
@@ -134,6 +136,16 @@ def main() -> None:
     config, models = fields.load(), ModelConfig.load()
     http = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=90, follow_redirects=True)
     wiki = Wikipedia(http)
+
+    def record_refusals(response: httpx.Response) -> None:
+        """Keep why Groq refused a request, and the rate limits it states. Response bodies carry no credentials."""
+        if response.status_code >= 400 and response.request.url.host == "api.groq.com":
+            response.read()
+            limits = {key: value for key, value in response.headers.items() if key.startswith("x-ratelimit") or key == "retry-after"}
+            with (folder / "http_errors.log").open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"status": response.status_code, "limits": limits, "body": response.text[:1500], "request_bytes": len(response.request.content)}, ensure_ascii=False) + "\n")
+
+    http.event_hooks = {"response": [record_refusals]}
     if args.fake:
         client = Scripted()
     else:
@@ -151,46 +163,47 @@ def main() -> None:
         print(text, flush=True)
 
     try:
-        # 1. Candidates (free): two per field, across a spread of fields.
-        if conn.execute("SELECT COUNT(*) FROM cur_concepts").fetchone()[0] < args.field_count:
-            spread = list(config.fields)
-            rng.shuffle(spread)
-            for slug in spread[: args.field_count]:
-                report = candidates.fill_pool(conn, wiki, config, slug, 2, now, rng=rng)
-                say(f"fill {slug}: +{report.added} skipped {report.skipped} failed={report.failed}")
-                notes.append({"fill": slug, "added": report.added, "searched": report.searched, "skipped": report.skipped, "failed": report.failed})
-        # 2. Screen.
-        for _ in range(3):
-            if not store.concepts(conn, "candidate", limit=1):
-                break
-            report = screen.screen_pending(conn, llm, models.model_for("curiosity_screen"), wiki, config, now, limit=60)
-            llm.flush(conn)
-            say(f"screen: {report}  spent ${capped.spent:.4f}")
-            notes.append({"screen": report.__dict__})
-        # 3. Write: the best screened concept of each field first, then second choices.
+        # Rounds of: find candidates (free), screen them, write the best. A new round only while the pool is short.
         services = generate.GenServices(wiki=wiki, llm=llm, models=models, config=config, http=http, images_dir=folder / "curiosity" / "images")
         outages = 0
-        while ready() < args.pool and outages < 5:
-            pool = store.concepts(conn, "screened", limit=200) + [c for c in store.concepts(conn, "failed", limit=50) if c["attempts"] < store.MAX_ATTEMPTS]
-            if not pool:
+        for round_number in range(1, args.rounds + 1):
+            if ready() >= args.pool or outages >= 5:
                 break
-            used = {row["field"]: row["n"] for row in conn.execute("SELECT field, COUNT(*) AS n FROM cur_discoveries GROUP BY field")}
-            concept = sorted(pool, key=lambda c: (used.get(c["field"], 0), c["attempts"], -(c["score"] or 0)))[0]
-            profile = model.profile_for(conn, config, now)
-            try:
-                result = generate.generate(conn, concept["id"], services, db.utcnow(), level=profile.level_for(concept["field"]))
-                outages = 0
-            except LLMUnavailable as exc:
-                outages += 1
-                say(f"unavailable: {exc}")
-                outcomes.append({"title": concept["title"], "field": concept["field"], "status": "unavailable", "reason": str(exc)[:300]})
+            spread = list(config.fields)
+            rng.shuffle(spread)
+            stock = len(store.concepts(conn, "screened", limit=500)) + len(store.concepts(conn, "candidate", limit=500))
+            if stock < args.pool - ready():
+                for slug in spread[: args.field_count]:
+                    report = candidates.fill_pool(conn, wiki, config, slug, args.per_field, db.utcnow(), rng=rng)
+                    say(f"round {round_number} fill {slug}: +{report.added} skipped {report.skipped} failed={report.failed}")
+                    notes.append({"round": round_number, "fill": slug, "added": report.added, "searched": report.searched, "skipped": report.skipped, "failed": report.failed})
+            for _ in range(8):
+                if not store.concepts(conn, "candidate", limit=1):
+                    break
+                report = screen.screen_pending(conn, llm, models.model_for("curiosity_screen"), wiki, config, db.utcnow(), limit=100)
                 llm.flush(conn)
-                continue
-            llm.flush(conn)
-            outcomes.append({"title": concept["title"], "field": concept["field"], "status": result.status, "reason": result.reason, "id": result.discovery_id})
-            say(f"{result.status:11} {concept['field']:20} {concept['title']}  {result.reason}  spent ${capped.spent:.4f}  ready {ready()}")
-            if result.status == "skipped":
-                outages += 1
+                say(f"round {round_number} screen: {report}  spent ${capped.spent:.4f}")
+                notes.append({"round": round_number, "screen": report.__dict__})
+            # Write: the best screened concept of the least covered field first.
+            while ready() < args.pool and outages < 5:
+                pool = store.concepts(conn, "screened", limit=200) + [c for c in store.concepts(conn, "failed", limit=50) if c["attempts"] < store.MAX_ATTEMPTS]
+                if not pool:
+                    break
+                used = {row["field"]: row["n"] for row in conn.execute("SELECT field, COUNT(*) AS n FROM cur_discoveries GROUP BY field")}
+                concept = sorted(pool, key=lambda c: (used.get(c["field"], 0), c["attempts"], -(c["score"] or 0)))[0]
+                profile = model.profile_for(conn, config, db.utcnow())
+                try:
+                    result = generate.generate(conn, concept["id"], services, db.utcnow(), level=profile.level_for(concept["field"]))
+                except LLMUnavailable as exc:
+                    outages += 1
+                    say(f"unavailable: {exc}")
+                    outcomes.append({"title": concept["title"], "field": concept["field"], "status": "unavailable", "reason": str(exc)[:300]})
+                    llm.flush(conn)
+                    continue
+                llm.flush(conn)
+                outages = outages + 1 if result.status == "skipped" else 0
+                outcomes.append({"title": concept["title"], "field": concept["field"], "status": result.status, "reason": result.reason, "id": result.discovery_id})
+                say(f"{result.status:11} {concept['field']:20} {concept['title']}  {result.reason}  spent ${capped.spent:.4f}  ready {ready()}")
         # 4. The two model paths the loop above does not touch: bridge ideas and Explore next.
         made = [dict(row) for row in conn.execute("SELECT id, title, field, themes, related FROM cur_discoveries ORDER BY id")]
         if made:
