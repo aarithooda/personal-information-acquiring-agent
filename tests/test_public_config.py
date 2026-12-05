@@ -88,7 +88,6 @@ def test_the_personal_models_file_is_untracked_and_git_ignored_but_the_example_i
 GROQ_MAY_BE_NAMED = {
     "src/pia/llm/registry.py", "src/pia/intel/usage.py", "src/pia/llm/openai_compat.py", "src/pia/llm/client.py",
     "src/pia/worker.py", "src/pia/config.py", "src/pia/store/legacy.py",
-    "src/pia/doctor.py",  # until the per-provider doctor (P7) replaces its Groq-only checks
 }
 
 

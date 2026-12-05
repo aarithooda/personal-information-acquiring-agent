@@ -304,10 +304,10 @@ def test_doctor_warnings_do_not_fail(tmp_path, monkeypatch):
 
 
 def test_doctor_failures_exit_nonzero_and_say_how_many(tmp_path, monkeypatch):
-    _patch_checks(monkeypatch, ("API key", "fail", "not found"), ("Groq API", "fail", "skipped"), ("Python", "ok", "x"))
+    _patch_checks(monkeypatch, ("Model provider: groq", "fail", "not found"), ("Model API: groq", "fail", "skipped"), ("Python", "ok", "x"))
     result = runner.invoke(app, ["--db", str(tmp_path / "pia.db"), "doctor"])
     assert result.exit_code == 1
-    assert "[FAIL] API key" in result.output and "2 problems" in result.output
+    assert "[FAIL] Model provider: groq" in result.output and "2 problems" in result.output
 
 
 def test_doctor_is_offline_unless_asked(tmp_path, monkeypatch):

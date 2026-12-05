@@ -281,7 +281,7 @@ def show(
 @app.command()
 def doctor(
     ctx: typer.Context,
-    online: bool = typer.Option(False, "--online", help="Also test the network: each source and each model provider."),
+    online: bool = typer.Option(False, "--online", help="Also test the network: each source, and ONE tiny real call per model provider (billed for remote providers, typically a small fraction of a cent; local providers are free)."),
 ) -> None:
     """Check that everything is set up correctly. Changes nothing; never prints your API key."""
     kwargs = dict(db_path=ctx.obj.db, config_path=ctx.obj.config, online=online, profile_path=ctx.obj.profile)

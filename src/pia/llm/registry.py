@@ -29,6 +29,7 @@ class ProviderSpec:
     type: str = "openai"  # adapter: "openai" (any OpenAI-compatible endpoint) | "anthropic" | "fake"
     base_url: str = ""
     key_env: str | None = None  # the NAME of the environment variable (or .env line), never the key itself
+    key_prefix: str = ""  # what this provider's keys start with, if it has a recognisable shape (the doctor warns on a mismatch)
     structured: str = "strict"
     tools: bool = True  # recorded for later; PIA does not use tool calling today
     reasoning_effort: bool = True  # send reasoning_effort when a caller asks for it; otherwise it is dropped
@@ -54,7 +55,7 @@ _PRICE_KEYS = {"input", "output"}
 PRESETS: dict[str, ProviderSpec] = {
     # Limits are left unset on purpose: a local limiter must never be tighter than the account's real limits, which
     # depend on the plan. The example config lists the free-tier numbers for those who want them enforced.
-    "groq": ProviderSpec("groq", base_url="https://api.groq.com/openai/v1", key_env="GROQ_API_KEY", structured="strict",
+    "groq": ProviderSpec("groq", base_url="https://api.groq.com/openai/v1", key_env="GROQ_API_KEY", key_prefix="gsk_", structured="strict",
                          schema_error_markers=("json_validate_failed",), verified=True),
     "openai": ProviderSpec("openai", base_url="https://api.openai.com/v1", key_env="OPENAI_API_KEY", structured="strict",
                            temperature=False, verified=True,
@@ -123,7 +124,7 @@ def _apply(spec: ProviderSpec, table: dict, allowed: set[str], where: str) -> Pr
     for key, value in table.items():
         if key not in allowed:
             raise ConfigError(f"{where}: unknown setting '{key}'")
-        if key in ("type", "base_url", "structured", "max_tokens_param", "note"):
+        if key in ("type", "base_url", "structured", "max_tokens_param", "note", "key_prefix"):
             _check_type(where, key, value, str)
         elif key == "key_env":
             _check_type(where, key, value, str)
