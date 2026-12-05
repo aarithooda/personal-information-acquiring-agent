@@ -61,3 +61,21 @@ jobs:
           # into `--help` text that one test reads. This is Typer's own switch for running under test.
           _TYPER_FORCE_DISABLE_TERMINAL: "1"
         run: '"$PIA_TEST_PYTHON" -m pytest -q'
+
+  # The Anthropic provider is an optional extra. The main job runs without it (its SDK-specific tests skip); this job
+  # installs it and runs those tests against the real SDK's exception classes.
+  anthropic-extra:
+    name: pytest (Anthropic SDK installed)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install PIA with the Anthropic extra
+        run: python -m pip install -e ".[dev,anthropic]"
+      - name: Run the Anthropic adapter tests
+        run: python -m pytest -q tests/test_anthropic_adapter.py tests/test_llm_registry.py
