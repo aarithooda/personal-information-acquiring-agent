@@ -83,6 +83,10 @@ class ModelRouter:
     def _build(self, spec: ProviderSpec):
         if spec.type == "openai":
             return OpenAICompatAdapter(spec, self._key_for(spec), self._http, sleep=self._sleep, limiter=self._limiter(spec))
+        if spec.type == "fake":
+            from pia.llm.fake import FakeAdapter
+
+            return FakeAdapter(spec)
         if spec.type == "anthropic":
             from pia.llm.anthropic_adapter import AnthropicAdapter  # the SDK itself is imported later still, on first use
 

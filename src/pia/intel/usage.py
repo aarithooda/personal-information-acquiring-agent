@@ -90,6 +90,11 @@ class ModelConfig:
             config.error = str(exc)
             return config
 
+    def for_fake_models(self) -> "ModelConfig":
+        """The same budget with every task routed to the fake provider (PIA_FAKE_MODELS=1): no key, no network."""
+        return ModelConfig(tasks={task: "fake:demo" for task in {*self.tasks, *CORE_TASKS}}, budget=dict(self.budget), prices={},
+                           providers={"jev": False}, registry=Registry(), from_file=True)
+
     @property
     def jev_enabled(self) -> bool:
         """Whether the dormant Jev integration may be used at all. Off unless config/models.toml turns it on;

@@ -76,7 +76,12 @@ class Services:
 def build_services(environ=os.environ, models_path: Path = MODELS_FILE) -> Services:
     http = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=45, follow_redirects=True)
     config = ModelConfig.load_safe(models_path)
+    if environ.get("PIA_FAKE_MODELS"):
+        config = config.for_fake_models()
+        config.error = None
     services = Services(http=http, config=config)
+    if environ.get("PIA_FAKE_MODELS"):
+        services.notes.append("Fake models (PIA_FAKE_MODELS): answers are generated locally for demonstration; nothing leaves this machine.")
     if config.error:
         services.notes.append(f"Model settings are unusable, so models are off: {config.error}")
         return services
