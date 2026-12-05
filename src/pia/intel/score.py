@@ -156,7 +156,7 @@ def rescore(conn: sqlite3.Connection, now: datetime, *, item_ids: list[int] | No
 
     `use_fit`: whether stored personal-fit judgements (Jev) take part. Default: only if Jev is switched on in
     config/models.toml. While it is off, judgements stored earlier stay in the database untouched but have no
-    effect on ranking, so "Groq only" is true of the scores as well as of the network calls."""
+    effect on ranking, so "no Jev" is true of the scores as well as of the network calls."""
     if use_fit is None:
         use_fit = _fit_enabled()
     where, params = "i.stage != 'new'", []

@@ -16,16 +16,16 @@ minutes while the window is open. Nothing is reachable from other machines and n
 ## What a cycle does and costs
 
 Every ten minutes: fetch the sources that are due (each has its own interval, 1 to 12 hours), classify and score
-new items, send up to 160 of the most promising to the assessment model (Groq), extract opportunities, re-rank,
-link related items, decide notifications, and write up to 12 briefs for the top of Home (Groq). Once a day: look
-for new sources, take a backup. Groq is the only external model provider; Jev is switched off (see
+new items, send up to 160 of the most promising to the assessment model, extract opportunities, re-rank,
+link related items, decide notifications, and write up to 12 briefs for the top of Home. Once a day: look
+for new sources, take a backup. Models are called only at the provider(s) you configure (README, Bring your own model); Jev is switched off (see
 ARCHITECTURE.md, decision A15).
 
 Measured on the first real run (2026-11-15): 1,325 new items from 76 sources in 133 seconds; assessing 120
 items cost $0.008; 11 briefs cost $0.006. A steady day is expected to stay in the low tens of cents. `config/models.toml` sets a daily budget (default $1.00) at which model calls stop for the
 day; everything else keeps running.
 
-Groq's free tier rate-limits requests. The retry layer waits and continues, so a cycle with many new items can
+A provider's free tier rate-limits requests (set `rpm`, `tpm` and `tpd` in `config/models.toml` to stay inside it). The retry layer waits and continues, so a cycle with many new items can
 take several minutes. That is normal.
 
 ## Backups and recovery
@@ -53,7 +53,7 @@ What you need on any host:
 1. Build the image from the `Dockerfile` in the repository root.
 2. Mount a persistent volume at `/app/data`.
 3. Set environment variables: `PIA_PASSWORD` (required: PIA refuses to listen publicly without one),
-   `GROQ_API_KEY`, and `PIA_ALLOWED_HOSTS` set to your domain. No other model key is needed or used.
+   the key for your model provider (for example `GROQ_API_KEY`; mount your `config/models.toml` too), and `PIA_ALLOWED_HOSTS` set to your domain. Only the keys of providers named in `config/models.toml` are read.
 4. Put HTTPS in front (every option below does this for you) and expose port 8765.
 5. Copy your `config/personal.toml` into the volume or image.
 
@@ -80,7 +80,7 @@ After deploying, point the companion at the HTTPS address and sign in to the web
 
 | Symptom | Cause and fix |
 |---|---|
-| Items appear but have no summaries | No `GROQ_API_KEY`, or the daily model budget was reached (System page) |
+| Items appear but have no summaries | No provider configured or its key is missing (`pia doctor`), or the daily model budget was reached (System page) |
 | "Sign in required" in the app | A password is set; sign in, or `pia set-password --clear` for local-only use |
 | A source shows "Failing repeatedly" | Open Sources to see the error. Feeds move; remove it and add the new address |
 | The agent seems stuck on "working" | A long first cycle under rate limits. The System page shows the run in progress |

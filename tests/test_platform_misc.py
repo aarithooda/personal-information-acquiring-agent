@@ -127,7 +127,7 @@ def test_every_model_call_is_metered_including_failures():
     assert spent_today(conn, NOW) == pytest.approx(0.0002) and meter.records == []
     summary = usage_summary(conn, NOW)
     assert summary["by_task"][0]["task"] == "assess" and summary["by_day"][0]["calls"] == 2
-    assert ModelConfig.load().model_for("assess") == "openai/gpt-oss-20b" and config.cost("unknown-model", 1000, 1000) == 0.0
+    assert ModelConfig().model_for("assess") == "openai/gpt-oss-20b" and config.cost("unknown-model", 1000, 1000) == 0.0
 
 
 # ---------- the reader ----------
@@ -201,7 +201,7 @@ def test_jev_judges_only_the_shortlist_stores_raw_answers_and_a_failure_costs_no
     good, broken = add_item(conn, "LLM agents that work", content="Text."), add_item(conn, "BROKENITEM about LLMs", content="Text.")
     unassessed = add_item(conn, "Not assessed", content="Text.")
     conn.execute("UPDATE items SET stage = 'assessed' WHERE id IN (?, ?)", (good, broken))
-    meter = Meter(ScriptedLLM({}), ModelConfig.load(), clock=lambda: NOW)
+    meter = Meter(ScriptedLLM({}), ModelConfig(), clock=lambda: NOW)
     jev = FakeJev(fail_on="BROKENITEM")
     assert jevfit.judge_shortlist(conn, jev, profile, meter, NOW) == 1
     assert 0 <= item(conn, good)["fit"] <= 1 and item(conn, broken)["fit"] is None and item(conn, unassessed)["fit"] is None
@@ -214,8 +214,8 @@ def test_jev_judges_only_the_shortlist_stores_raw_answers_and_a_failure_costs_no
 # ---------- Groq-only operation: Jev is integrated but dormant ----------
 
 
-def test_the_committed_configuration_is_groq_only():
-    config = ModelConfig.load()
+def test_the_built_in_defaults_are_groq_only_with_jev_off():
+    config = ModelConfig.load(ROOT / "config" / "no-such-models.toml")  # no file: the legacy fallback
     assert config.jev_enabled is False and config.providers == {"jev": False}
     assert {config.provider(model) for model in config.tasks.values()} == {"groq"}  # every model job goes to Groq
     assert ModelConfig().jev_enabled is False  # also the default with no config file at all

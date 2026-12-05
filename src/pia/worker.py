@@ -105,7 +105,7 @@ def build_services(environ=os.environ, models_path: Path = MODELS_FILE) -> Servi
     for warning in config.warnings():
         services.notes.append(warning)
     if not services.config.jev_enabled:
-        # Groq-only operation (the default). The Jev key is not even read, so nothing can reach TypeSafe's API.
+        # Without Jev (the default). The Jev key is not even read, so nothing can reach TypeSafe's API.
         return services
     try:
         from pia.jev.client import DEFAULT_MODEL, JevClient

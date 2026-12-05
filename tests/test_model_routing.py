@@ -37,6 +37,14 @@ base_url = "http://localhost:11434/v1"
 """
 
 
+GROQ_TASKS = """[tasks]
+assess = "groq:m"
+brief = "groq:m"
+extract = "groq:m"
+source_eval = "groq:m"
+"""
+
+
 def config_from(tmp_path, text):
     path = tmp_path / "models.toml"
     path.write_text(text, encoding="utf-8")
@@ -203,7 +211,8 @@ def test_a_missing_key_for_one_provider_is_noted_but_the_others_still_work(tmp_p
 
 @pytest.mark.parametrize("text, message", [
     ('[tasks]\nassess = "groq:m"\n', "no model for"),
-    ('[budget]\nunpriced = "maybe"\n', "unpriced"),
+    (GROQ_TASKS + '[budget]\nunpriced = "maybe"\n', "unpriced must be"),
+    ('[budget]\ndaily_usd = 1\n', "uncomment one provider block"),
     ("[tasks\nbroken", "not valid TOML"),
     ('[providers.groq]\nstructured = "magic"\n', "[providers.groq]"),
 ])
@@ -224,8 +233,8 @@ def test_the_owners_current_models_file_still_loads_untouched():
 
 
 def test_jev_pricing_works_from_either_the_old_or_the_canonical_table(tmp_path):
-    old = config_from(tmp_path, '[prices.jev]\nprovider = "typesafe"\ninput = 0.042\noutput = 0.0\n')
-    new = config_from(tmp_path, '[models."typesafe:jev"]\ninput = 0.042\noutput = 0.0\n')
+    old = config_from(tmp_path, GROQ_TASKS + '[prices.jev]\nprovider = "typesafe"\ninput = 0.042\noutput = 0.0\n')
+    new = config_from(tmp_path, GROQ_TASKS + '[models."typesafe:jev"]\ninput = 0.042\noutput = 0.0\n')
     for config in (old, new):
         assert config.cost("jev-1.13.0", 1_000_000, 5) == pytest.approx(0.042) and config.provider("jev-1.13.0") == "typesafe"
 
@@ -274,7 +283,7 @@ def test_the_router_validates_answers_and_repairs_once(tmp_path):
 
 
 def test_the_daily_limit_is_shared_by_every_router_a_request_thread_makes(tmp_path):
-    config = config_from(tmp_path, '[providers.groq]\ntpd = 50\n')
+    config = config_from(tmp_path, GROQ_TASKS + '[providers.groq]\ntpd = 50\n')
     http = httpx.Client(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={"choices": [{"message": {"content": '{"answer": "ok"}'}, "finish_reason": "stop"}], "usage": {"prompt_tokens": 60, "completion_tokens": 1}})))
     first = ModelRouter(config.registry, http, environ=ENV)
     schema = {"type": "object", "properties": {"answer": {"type": "string"}}, "required": ["answer"], "additionalProperties": False}

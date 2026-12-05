@@ -20,7 +20,7 @@ One Python process, one SQLite file, one static web app.
                  |      relate -> notify -> discover -> expire                           |
                  +-----------------------------------------------------------------------+
                                   |                       |
-                              Groq (LLM)       Jev (integrated, dormant)
+                         model provider(s)     Jev (integrated, dormant)
 ```
 
 The same code runs on a laptop (`pia serve`, loopback, no login) and on a small cloud host (a container with a
@@ -44,7 +44,7 @@ volume, password login, the companion pointed at its URL).
 | A12 | **Server decides notifications, clients deliver.** A `notifications` row is the fact; the web app and the Windows companion each track their own delivery. | Client-side rules | Rules stay in one place and work when the laptop is off. |
 | A13 | **Auth: none on loopback, password + session cookie otherwise, bearer tokens for devices.** Refuse to bind a public address with no password set. | Always require login; OAuth provider | Local use stays frictionless; a cloud deployment is never accidentally open. Stdlib scrypt, no auth dependency. |
 | A14 | **Personal details stay out of the repository.** The database, env files, `config/interests.toml` and `config/personal.toml` are git-ignored. | Commit the profile | The repository is public. |
-| A15 | **Groq only: Jev is integrated but dormant** (owner's decision, 2026-11-16). `[providers] jev = false` in `config/models.toml`. While off, PIA builds no Jev client, does not read the Jev key, runs no fit step, and ranking ignores Jev judgements stored earlier (they stay in the database). The v1 briefing also defaults to Groq (`--triage llm`). The code (`pia.jev`, `intel/jevfit.py`) and its tests are kept. | Remove Jev; leave it enabled whenever a key exists | One external provider is simpler to reason about, to cost and to audit, and the evaluation gives no evidence that Jev improves ranking. Keeping the code costs nothing and keeps the option open. A key in the environment must never be enough to switch a provider on. |
+| A15 | **Model providers are configuration; Jev is integrated but dormant.** (Owner's decision 2026-11-16: Groq only. Revised 2026-12-05: the repository is provider-neutral and the owner's own instance still uses Groq; see PROVIDERS_PLAN.md.) `config/models.toml` (git-ignored; `models.example.toml` is the reference) names a provider per task as `provider:model`; Groq, OpenAI, Anthropic and Ollama are verified, six more presets should work. `[providers] jev = false` keeps Jev off: PIA builds no Jev client, does not read the Jev key, runs no fit step, and ranking ignores Jev judgements stored earlier (they stay in the database). The code (`pia.jev`, `intel/jevfit.py`) and its tests are kept. | Hard-wire one vendor; a framework such as LiteLLM or LangChain; leave Jev enabled whenever a key exists | A public tool should not lean toward one vendor, and one operation (a system and a user message in, one JSON object out) needs two small adapters, not a framework. Errors keep the distinction callers rely on (this input caused it, or the service is down). The evaluation gives no evidence that Jev improves ranking, and a key in the environment must never be enough to switch a provider on. |
 
 ## Data model
 
@@ -108,12 +108,12 @@ Each stage is idempotent and resumable; an item records the stage it has reached
 | Task | Default | Why this model | Without keys |
 |---|---|---|---|
 | Classification, dedup, topic match, relations | Code | Exact and free | Same |
-| Assessment (significance, topics, short summary) | Groq `openai/gpt-oss-20b`, batched | The benchmark could not separate it from Jev on ranking, and it also returns text. About a tenth of Jev v2's cost per item when batched. | Deterministic prescore only |
+| Assessment (significance, topics, short summary) | The `assess` model (the owner's instance: Groq `openai/gpt-oss-20b`), batched | The benchmark could not separate it from Jev on ranking, and it also returns text. About a tenth of Jev v2's cost per item when batched. | Deterministic prescore only |
 | Personal fit | The interest profile, in code | Explicit levels and learned affinity are inspectable and free. **Jev is integrated but dormant** (decision A15): it would add typed probabilities against the owner's written taste, but no superiority over the LLM triage is established. | Same |
-| Full brief | Groq `openai/gpt-oss-120b` | Longer, structured writing from source text | One-line summary or source text |
-| Opportunity extraction, source evaluation | Groq `openai/gpt-oss-120b` | Low volume, accuracy matters (deadlines, eligibility) | Regex dates; heuristics-only evaluation |
+| Full brief | The `brief` model (Groq `openai/gpt-oss-120b`) | Longer, structured writing from source text | One-line summary or source text |
+| Opportunity extraction, source evaluation | The `extract` and `source_eval` models (Groq `openai/gpt-oss-120b`) | Low volume, accuracy matters (deadlines, eligibility) | Regex dates; heuristics-only evaluation |
 
-Every row above that calls a model calls Groq. Providers sit behind two small protocols (`LLM.complete_json`, the Jev client), and every call goes through one
+Every row above that calls a model calls the provider configured for that task. Providers sit behind two small protocols (`LLM.complete_json`, the Jev client): a router splits `provider:model`, an OpenAI-compatible adapter (and an Anthropic one on the official SDK) builds the request from the provider's declared capabilities, a structured-output ladder validates every answer locally, and every call goes through one
 usage recorder, so swapping a provider or model is a configuration change plus a price entry. Prices are
 configuration (`config/models.toml`), not constants in code, because they change; the status page shows spend per
 day, per task and per model.

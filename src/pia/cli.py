@@ -63,7 +63,7 @@ def main(
         "llm",
         "--triage",
         envvar="PIA_TRIAGE",
-        help="Stage 1 of the v1 briefing: llm (Groq gpt-oss, the default), jev (decision model + your profile), or auto (Jev if a key and a profile exist). Jev is used only when asked for.",
+        help="Stage 1 of the v1 briefing: llm (your configured model, the default), jev (decision model + your profile), or auto (Jev if a key and a profile exist). Jev is used only when asked for.",
     ),
     verbose: bool = typer.Option(False, "--verbose", "-v", help="Show warnings and retries."),
 ) -> None:
@@ -86,7 +86,7 @@ def _now() -> datetime:
 def _briefing(settings: Settings) -> None:
     """The full pipeline: fetch every source, triage, rank, write and commit a briefing.
 
-    This is the ONLY command that talks to Jev/Groq or changes the checkpoint. `pia web` (a different
+    This is the ONLY command that talks to a model provider or Jev, or changes the checkpoint. `pia web` (a different
     command, and a different .bat file) only reads what is already here; it fetches nothing. The banner
     below exists so the two are never confused for one another at a glance."""
     console = Console()
@@ -281,7 +281,7 @@ def show(
 @app.command()
 def doctor(
     ctx: typer.Context,
-    online: bool = typer.Option(False, "--online", help="Also test the network: each source and your Groq key."),
+    online: bool = typer.Option(False, "--online", help="Also test the network: each source and each model provider."),
 ) -> None:
     """Check that everything is set up correctly. Changes nothing; never prints your API key."""
     kwargs = dict(db_path=ctx.obj.db, config_path=ctx.obj.config, online=online, profile_path=ctx.obj.profile)

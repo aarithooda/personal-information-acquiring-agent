@@ -5,7 +5,7 @@ so every call is timed and its token usage recorded; records are buffered in mem
 because the wrapped client may be used from a thread that does not own the database connection.
 
 A task's model is written `provider:model` (a bare name means the default provider, Groq unless configured
-otherwise). Prices are looked up by `provider:model`, then by the bare model name (the older `[prices]` table).
+otherwise; with no config/models.toml at all, the built-in defaults are Groq's, the legacy fallback). Prices are looked up by `provider:model`, then by the bare model name (the older `[prices]` table).
 A REMOTE model with no price is flagged, never shown as free: its calls still record their tokens, and the usage
 summary counts them as "without a price". Local providers cost nothing and are shown as local.
 """
@@ -48,7 +48,7 @@ class ModelConfig:
     prices: dict = field(default_factory=lambda: {k: dict(v) for k, v in DEFAULT_PRICES.items()})  # the older [prices."<model>"] table, still read
     providers: dict = field(default_factory=lambda: dict(DEFAULT_PROVIDERS))
     registry: Registry = field(default_factory=Registry)
-    from_file: bool = False  # False: no models.toml, so these are the built-in (Groq) defaults
+    from_file: bool = False  # False: no models.toml, so these are the built-in defaults
     error: str | None = None  # set by `load_safe` when the file was unusable
 
     @classmethod
@@ -65,11 +65,12 @@ class ModelConfig:
         config.from_file = True
         config.prices = {}  # a file brings its own prices; the built-in ones are only for the no-file fallback
         config.registry = Registry.from_config(data)
-        if "tasks" in data:
-            config.tasks = dict(data["tasks"])
-            missing = [task for task in CORE_TASKS if task not in config.tasks]
-            if missing:
-                raise ConfigError(f"[tasks] has no model for: {', '.join(missing)} (see config/models.example.toml)")
+        # A file with no [tasks] is a copy of the example with nothing chosen yet: no provider is assumed for it.
+        config.tasks = dict(data.get("tasks", {}))
+        missing = [task for task in CORE_TASKS if task not in config.tasks]
+        if missing:
+            raise ConfigError(f"[tasks] has no model for: {', '.join(missing)}: uncomment one provider block in config/models.toml "
+                              "(see config/models.example.toml)")
         for task, model in config.tasks.items():
             config.registry.resolve(model)  # an unknown provider is a ConfigError naming the model
         config.budget.update(data.get("budget", {}))

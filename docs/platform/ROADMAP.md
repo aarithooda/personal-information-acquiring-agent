@@ -24,9 +24,9 @@ Status words mean exactly this:
 | Page watcher | Implemented | Tested with fixtures; depends on the page not being JavaScript-only |
 | Guarded fetcher (SSRF, robots, caps) | Tested | Private addresses, redirects to private hosts, credentials, size caps, robots.txt |
 | Classification, scoring, rank | Tested | Deterministic; property tests; live distribution inspected |
-| Model assessment (Groq `gpt-oss-20b`) | Tested | Live: 120 items, 12 calls, 0 failures, $0.008; poison isolation and circuit breaker unit-tested |
-| Briefs (Groq `gpt-oss-120b`) | Tested | Live: 11 briefs, $0.006; adapts sections to kind; refuses to explain a bare headline |
-| Groq-only operation | Tested | Jev is switched off in `config/models.toml`: no client is built, the key is not read, no fit step runs, and stored Jev judgements are ignored by ranking. Unit tests pin each of these; a real cycle was run with every outgoing host recorded |
+| Model assessment (owner's instance: Groq `gpt-oss-20b`) | Tested | Live: 120 items, 12 calls, 0 failures, $0.008; poison isolation and circuit breaker unit-tested |
+| Briefs (owner's instance: Groq `gpt-oss-120b`) | Tested | Live: 11 briefs, $0.006; adapts sections to kind; refuses to explain a bare headline |
+| Dormant Jev, provider-neutral models | Tested | Jev is switched off in `config/models.toml`: no client is built, the key is not read, no fit step runs, and stored Jev judgements are ignored by ranking. Unit tests pin each of these; a real cycle was run with every outgoing host recorded |
 | Jev integration (dormant) | Tested | Kept in the codebase with its tests. Before being switched off it judged 30 items live with `jev-1.14.0` ($0.009) |
 | Opportunity extraction and tracking | Partial | Rules path live (Codeforces). Model path run live on two real postings: fields came back sensibly, with "unknown" placeholders now normalised to empty. Not yet checked by hand on real internship postings with deadlines |
 | Related items, timelines, resurfacing | Tested | Live: 119 relations on first run; same-story, citations and context boost unit-tested |
@@ -171,5 +171,5 @@ supersedes the published evaluation.
   disposable test database from development and can be deleted.
 - When writing files that contain backslash escapes, use an editor, not a shell heredoc (they get mangled).
 - Do not tune ranking on the v1 benchmark labels.
-- Groq is the only external model provider (ARCHITECTURE.md, A15). Do not switch Jev on, or add a provider,
+- Providers are user configuration (ARCHITECTURE.md, A15); the owner's own instance stays on Groq. Do not switch Jev on
   without the owner saying so. The switch is `[providers] jev` in `config/models.toml`.

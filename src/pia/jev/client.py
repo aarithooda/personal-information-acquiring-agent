@@ -10,7 +10,7 @@ enforce the documented limits locally (a Score has 2-10 levels, a Choice at most
 is validated into typed models. The point is the same as our strict-JSON rule for the LLM stage: downstream code
 only ever sees values it can trust the SHAPE of. (Shape, not correctness: a well-formed answer can still be wrong.)
 
-Like the Groq client this is plain httpx over our shared retry layer rather than the vendor SDK: the whole API is
+Like the model adapters this is plain httpx over our shared retry layer rather than the vendor SDK: the whole API is
 one JSON endpoint, so the SDK would add a dependency without adding capability.
 
 Errors reuse the LLM taxonomy so the triage code can treat both providers the same way:
