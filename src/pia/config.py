@@ -57,6 +57,13 @@ def _find_key(names: tuple[str, ...], root: Path, environ: Mapping[str, str], mi
     raise ConfigError(missing_hint)
 
 
+def find_key(name: str, root: Path = PROJECT_ROOT, environ: Mapping[str, str] = os.environ) -> tuple[str, str]:
+    """Look up the API key held in the variable called `name` (environment first, then .env). Returns (key, where
+    it came from). Used for every model provider: the registry stores only the NAME, never the key."""
+    return _find_key((name,), root, environ,
+                     f"{name} not found. Put a line '{name}=your_key' in {root / '.env'} (or set the environment variable).")
+
+
 def find_groq_api_key(root: Path = PROJECT_ROOT, environ: Mapping[str, str] = os.environ) -> tuple[str, str]:
     return _find_key(
         ("GROQ_API_KEY",),

@@ -420,10 +420,11 @@ function SystemTab({ refreshBoot }) {
       <p class="summary-line">${Object.entries(data.sources).map(([state, n], index) => html`${index ? ", " : ""}<b>${n}</b> ${(HEALTH[state] || state).toLowerCase()}`)}. <a class="textlink" href="#/sources">Manage sources</a></p></section>
     <section class="panel"><h2>Models and cost</h2>
       <p class="hint">Estimated from token counts and the prices in config/models.toml. Deterministic steps (classification, ranking, linking related items) cost nothing. The agent stops calling models for the day at ${usd(data.budget.daily_usd)}.</p>
-      <p class="summary-line">Today <b>${usd(usage.today_usd)}</b>. Last ${usage.days} days <b>${usd(usage.total_usd)}</b>. Model provider: <b>${data.jev ? "Groq, plus Jev for personal fit" : "Groq only"}</b>.</p>
+      <p class="summary-line">Today <b>${usd(usage.today_usd)}</b>${usage.unpriced_today && usage.unpriced_today.calls ? html` + ${group(usage.unpriced_today.calls)} calls without a price (${group(usage.unpriced_today.tokens)} tokens)` : ""}. Last ${usage.days} days <b>${usd(usage.total_usd)}</b>${usage.unpriced && usage.unpriced.calls ? html` + ${group(usage.unpriced.calls)} calls without a price` : ""}. Model providers: <b>${(data.providers.length ? data.providers.map((p) => p.label).join(", ") : "none configured") + (data.jev ? ", plus Jev for personal fit" : "")}</b>.</p>
+      ${(data.warnings || []).map((warning) => html`<div class="callout warn">${warning}</div>`)}
       ${usage.by_task.length === 0 ? html`<p class="hint">No model has been called yet.</p>` : html`<div class="table-wrap" tabindex="0"><table class="grid"><thead><tr><th>Job</th><th>Model</th><th class="n">Calls</th><th class="n">Items</th><th class="n">Tokens in</th><th class="n">Tokens out</th><th class="n">Failed</th><th class="n">Cost</th></tr></thead><tbody>
         ${usage.by_task.map((row) => html`<tr><td>${row.task === "fit" && !data.jev ? "Personal fit (Jev): past calls, now switched off" : TASKS[row.task] || row.task}</td><td>${row.model}</td><td class="n">${row.calls}</td><td class="n">${row.items}</td>
-          <td class="n">${group(row.input_tokens)}</td><td class="n">${group(row.output_tokens)}</td><td class="n">${row.failures}</td><td class="n">${usd(row.cost_usd)}</td></tr>`)}</tbody></table></div>`}</section>
+          <td class="n">${group(row.input_tokens)}</td><td class="n">${group(row.output_tokens)}</td><td class="n">${row.failures}</td><td class="n">${row.local ? "local" : !row.priced ? "no price" : usd(row.cost_usd)}</td></tr>`)}</tbody></table></div>`}</section>
   </div>`;
 }
 

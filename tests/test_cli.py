@@ -45,10 +45,10 @@ def test_the_default_command_prints_a_startup_banner_naming_sources_and_the_chec
 def test_enrich_without_an_api_key_explains_what_to_do(tmp_path, monkeypatch):
     import pia.cli
 
-    def no_key():
-        raise pia.cli.ConfigError("GROQ_API_KEY not found. Put it in .env")
+    def no_key(name):
+        raise pia.cli.ConfigError(f"{name} not found. Put it in .env")
 
-    monkeypatch.setattr(pia.cli, "get_groq_api_key", no_key)
+    monkeypatch.setattr(pia.cli, "find_key", no_key)
     result = runner.invoke(app, ["--db", str(tmp_path / "pia.db"), "enrich"])
     assert result.exit_code == 1
     assert "GROQ_API_KEY" in result.output

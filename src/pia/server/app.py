@@ -28,6 +28,7 @@ from pia.intel import learn, opportunities, reader
 from pia.intel.brief import load_brief, write_brief
 from pia.intel.relate import related_for
 from pia.intel.usage import usage_summary
+from pia.llm.registry import provider_label
 from pia.llm.client import LLMError
 from pia.notify import engine as notify
 from pia.server import auth
@@ -229,7 +230,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                 },
                 "onboarding": {"rated": sum(g["rated"] for g in groups), "total": sum(g["total"] for g in groups), "dismissed": bool(db.get_setting(conn, "onboarding_dismissed", False))},
                 "agent": {"running": bool(worker and worker.running), "background": worker is not None, "last_run": dict(last_run) if last_run else None, "notes": services.notes,
-                          "models": services.groq_key is not None},
+                          "models": services.models_available},
                 "auth_required": auth.password_configured(conn),
             }
 
@@ -255,7 +256,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
             detail["brief"] = load_brief(conn, item_id)
             detail["related"] = related_for(conn, item_id)
             detail["reader"] = reader.reader_view(conn, item_id)
-            detail["can_brief"] = services.groq_key is not None
+            detail["can_brief"] = services.models_available
             if not services.config.jev_enabled:
                 detail["fit"] = None  # a judgement stored while Jev was in use plays no part now, so it is not shown
             return detail
@@ -309,7 +310,7 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                 return {"brief": cached}
             meter = services.new_meter()
             if meter is None:
-                raise HTTPException(503, "No model is configured, so PIA cannot write a brief. Add GROQ_API_KEY to enable it.")
+                raise HTTPException(503, "No model is configured, so PIA cannot write a brief. See Bring your own model in the README.")
             moment = now()
             row = must(conn.execute("SELECT LENGTH(COALESCE(content, '')) AS n, canonical_url FROM items WHERE id = ?", (item_id,)).fetchone())
             if row["n"] < 600 or reader.is_open_access(row["canonical_url"]):  # thin source text: read the page first
@@ -554,10 +555,12 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                                WHEN last_ok_at IS NULL THEN 'pending' ELSE 'ok' END AS h, COUNT(*) AS n FROM sources GROUP BY h""")}
             size = Path(db_path).stat().st_size if Path(db_path).is_file() else 0
             stages = {row["stage"]: row["n"] for row in conn.execute("SELECT stage, COUNT(*) AS n FROM items GROUP BY stage")}
-            return {"runs": runs, "usage": usage_summary(conn, moment), "sources": health, "items": stages, "db_bytes": size,
+            return {"runs": runs, "usage": usage_summary(conn, moment, config=services.config), "sources": health, "items": stages, "db_bytes": size,
                     "schema": db.schema_version(conn), "notes": services.notes, "running": bool(worker and worker.running), "background": worker is not None,
                     "budget": services.config.budget, "tasks": services.config.tasks, "jev": services.config.jev_enabled and services.jev is not None,
-                    "providers": sorted({services.config.provider(model) for model in services.config.tasks.values()})}
+                    "providers": [{"name": name, "label": provider_label(services.config.registry.providers[name]), "local": services.config.is_local(name)}
+                                  for name in services.config.task_providers()],
+                    "warnings": services.config.warnings()}
 
     @app.post("/api/system/run")
     def run_now(body: RunIn):

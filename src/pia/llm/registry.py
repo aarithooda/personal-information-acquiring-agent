@@ -20,6 +20,7 @@ ADAPTER_TYPES = ("openai", "anthropic", "fake")
 MAX_TOKENS_PARAMS = ("max_completion_tokens", "max_tokens")
 RESERVED_NAMES = frozenset({"jev"})  # Jev is not a chat model: it keeps its own boolean switch under [providers]
 DEFAULT_PROVIDER = "groq"
+PRICE_ONLY_PROVIDERS = frozenset({"typesafe"})  # `[models."typesafe:jev"]` prices Jev; it is not a chat provider
 
 
 @dataclass(frozen=True)
@@ -77,6 +78,15 @@ PRESETS: dict[str, ProviderSpec] = {
     "lmstudio": ProviderSpec("lmstudio", base_url="http://localhost:1234/v1", structured="schema", local=True, max_tokens_param="max_tokens"),
     "fake": ProviderSpec("fake", type="fake", structured="strict", local=True, note="Test double: answers locally, makes no network call."),
 }
+
+
+LABELS = {"groq": "Groq", "openai": "OpenAI", "anthropic": "Anthropic", "gemini": "Gemini", "mistral": "Mistral", "deepseek": "DeepSeek",
+          "openrouter": "OpenRouter", "together": "Together", "ollama": "Ollama", "lmstudio": "LM Studio", "fake": "Test model"}
+
+
+def provider_label(spec: ProviderSpec) -> str:
+    """How a provider is named on screen, e.g. "Anthropic" or "Ollama (local)"."""
+    return LABELS.get(spec.name, spec.name) + (" (local)" if spec.local and spec.type != "fake" else "")
 
 
 @dataclass(frozen=True)
@@ -142,6 +152,14 @@ def _apply(spec: ProviderSpec, table: dict, allowed: set[str], where: str) -> Pr
     return result
 
 
+def _check_prices(where: str, table: dict, extra: frozenset | set = frozenset()) -> None:
+    for key, value in table.items():
+        if key not in _PRICE_KEYS | set(extra):
+            raise ConfigError(f"{where}: unknown setting '{key}'")
+        if key in _PRICE_KEYS and (isinstance(value, bool) or not isinstance(value, (int, float)) or value < 0):
+            raise ConfigError(f"{where}: '{key}' must be a non-negative number (USD per million tokens)")
+
+
 class Registry:
     """The providers PIA knows about, plus per-model overrides and prices. Built from the parsed models.toml."""
 
@@ -176,15 +194,15 @@ class Registry:
             if not isinstance(table, dict):
                 raise ConfigError(f"[models.\"{ref}\"] must be a table")
             provider, _model = parse_model_ref(ref)
+            if provider in PRICE_ONLY_PROVIDERS:
+                _check_prices(f"[models.\"{ref}\"]", table)
+                models[ref] = dict(table)
+                continue
             if provider is None or provider not in providers:
                 raise ConfigError(f"[models.\"{ref}\"]: the name must be provider:model with a known provider")
             where = f"[models.\"{ref}\"]"
             _apply(providers[provider], {k: v for k, v in table.items() if k in _MODEL_CAPABILITY_KEYS}, _MODEL_CAPABILITY_KEYS, where)
-            for key in table:
-                if key not in _MODEL_CAPABILITY_KEYS | _PRICE_KEYS:
-                    raise ConfigError(f"{where}: unknown setting '{key}'")
-                if key in _PRICE_KEYS and (isinstance(table[key], bool) or not isinstance(table[key], (int, float)) or table[key] < 0):
-                    raise ConfigError(f"{where}: '{key}' must be a non-negative number (USD per million tokens)")
+            _check_prices(where, table, extra=_MODEL_CAPABILITY_KEYS)
             models[ref] = dict(table)
         return cls(providers, default, models)
 

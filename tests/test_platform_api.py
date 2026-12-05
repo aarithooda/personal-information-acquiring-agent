@@ -140,7 +140,7 @@ def test_briefs_need_a_model_and_say_so(world):
     client, item_id = world["client"], world["ids"]["agents"]
     assert client.get(f"/api/items/{item_id}").json()["can_brief"] is False
     response = client.post(f"/api/items/{item_id}/brief")
-    assert response.status_code == 503 and "GROQ_API_KEY" in response.json()["detail"]
+    assert response.status_code == 503 and "No model is configured" in response.json()["detail"]
 
 
 def test_devices_use_bearer_tokens_and_notification_settings_round_trip(world):
@@ -166,7 +166,10 @@ def test_the_system_page_reports_health_and_can_run_a_cycle(world):
 
 def test_no_endpoint_ever_returns_an_api_key_and_the_system_page_reports_groq_only(world):
     secret = "gsk_THIS_IS_A_TEST_SECRET_0123456789abcdef"
-    world["services"].groq_key = secret
+    from pia.llm.registry import Registry
+    from pia.llm.router import ModelRouter
+
+    world["services"].router = ModelRouter(Registry(), world["services"].http, environ={"GROQ_API_KEY": secret})  # a configured model, key in memory only
     client, item_id = world["client"], world["ids"]["agents"]
     world["conn"].execute("UPDATE items SET fit = 0.9 WHERE id = ?", (item_id,))
     world["conn"].commit()
@@ -175,7 +178,7 @@ def test_no_endpoint_ever_returns_an_api_key_and_the_system_page_reports_groq_on
         response = client.get(path)
         assert response.status_code == 200 and secret not in response.text and "gsk_" not in response.text, path
     system = client.get("/api/system").json()
-    assert system["jev"] is False and system["providers"] == ["groq"]
+    assert system["jev"] is False and system["providers"] == [{"name": "groq", "label": "Groq", "local": False}] and system["warnings"] == []
     assert client.get(f"/api/items/{item_id}").json()["fit"] is None  # a stored Jev judgement is not shown while Jev is off
     assert client.get("/api/bootstrap").json()["agent"]["models"] is True
 

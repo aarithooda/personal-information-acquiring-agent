@@ -35,20 +35,31 @@ def _reply(request: httpx.Request) -> httpx.Response:
                                      "usage": {"prompt_tokens": 10, "completion_tokens": 5}})
 
 
-def capture() -> dict:
+def groq_client(http):
+    return GroqClient(KEY, http, sleep=lambda s: None)
+
+
+def router_client(http):
+    from pia.llm.registry import Registry
+    from pia.llm.router import ModelRouter
+
+    return ModelRouter(Registry(), http, environ={"GROQ_API_KEY": KEY}, sleep=lambda s: None)
+
+
+def capture(make_client=groq_client, models=("openai/gpt-oss-20b", "openai/gpt-oss-120b")) -> dict:
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
         return _reply(request)
 
-    client = GroqClient(KEY, httpx.Client(transport=httpx.MockTransport(handler)), sleep=lambda s: None)
+    client = make_client(httpx.Client(transport=httpx.MockTransport(handler)))
     conn = make_db()
     add_source(conn, "Feed")
     paper = add_item(conn, "A paper on language models", content="We study large language model agents in depth. " * 12, kind="paper")
     add_item(conn, "Another post about neural networks", content="Machine learning notes. " * 10)
-    assess_pending(conn, client, "openai/gpt-oss-20b", NOW)
-    write_brief(conn, client, "openai/gpt-oss-120b", paper, NOW)
+    assess_pending(conn, client, models[0], NOW)
+    write_brief(conn, client, models[1], paper, NOW)
     captured = {}
     for label, request in zip(("assess", "brief"), seen):
         headers = {k: ("Bearer <redacted>" if k == "authorization" and KEY in v else v) for k, v in request.headers.items() if k in ("authorization", "content-type")}
@@ -64,3 +75,9 @@ def test_groq_requests_are_byte_for_byte_what_they_were_before_the_provider_work
     expected = json.loads(GOLDEN.read_text(encoding="utf-8"))
     assert captured == expected
     assert KEY not in json.dumps(expected)
+
+
+def test_the_provider_neutral_router_sends_groq_the_same_requests_for_bare_and_prefixed_names():
+    expected = json.loads(GOLDEN.read_text(encoding="utf-8"))
+    assert capture(router_client) == expected
+    assert capture(router_client, models=("groq:openai/gpt-oss-20b", "groq:openai/gpt-oss-120b")) == expected

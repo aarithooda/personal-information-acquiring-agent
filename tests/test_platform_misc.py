@@ -230,7 +230,7 @@ def test_with_jev_off_its_key_is_never_read_and_no_client_is_built(monkeypatch):
 
     monkeypatch.setattr(worker, "get_jev_api_key", forbidden)
     monkeypatch.setattr(worker, "load_profile", forbidden)
-    monkeypatch.setattr(worker, "get_groq_api_key", lambda: "gsk_test_key_for_this_test")
+    monkeypatch.setenv("GROQ_API_KEY", "gsk_test_key_for_this_test")
     monkeypatch.setenv("JEV_API_KEY", "a-jev-key-that-must-be-ignored")
     monkeypatch.setenv("TYPESAFE_API_KEY", "a-jev-key-that-must-be-ignored")
     built = worker.build_services()

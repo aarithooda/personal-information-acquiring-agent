@@ -18,7 +18,7 @@ import httpx
 
 from pia.acquire import discovery
 from pia.acquire.runner import acquire
-from pia.config import DEFAULT_PROFILE, ConfigError, get_groq_api_key, get_jev_api_key, get_jev_model
+from pia.config import DEFAULT_PROFILE, ConfigError, get_jev_api_key, get_jev_model
 from pia.http import USER_AGENT
 from pia.intel import jevfit, learn, opportunities, reader
 from pia.intel.assess import assess_pending
@@ -26,8 +26,10 @@ from pia.intel.brief import write_brief
 from pia.intel.classify import Lexicon, classify_new
 from pia.intel.relate import relate_pending
 from pia.intel.score import refresh_rank, rescore
-from pia.intel.usage import Meter, ModelConfig, spent_today
-from pia.llm.client import GroqClient, LLMError
+from pia.intel.usage import MODELS_FILE, Meter, ModelConfig, spent_today
+from pia.llm.errors import LLMError
+from pia.llm.limits import RateLimiter
+from pia.llm.router import ModelRouter
 from pia.notify import engine as notify
 from pia.profile import Profile, ProfileError, load_profile
 from pia.store import db, queries
@@ -50,27 +52,53 @@ class Services:
     jev: object | None = None
     profile: Profile | None = None
     notes: list[str] = field(default_factory=list)
-    groq_key: str | None = None
+    router: ModelRouter | None = None
+    limiters: dict[str, RateLimiter] = field(default_factory=dict)  # per provider, shared by every thread's router
+
+    @property
+    def models_available(self) -> bool:
+        return self.router is not None or self.llm is not None
+
+    @property
+    def groq_key(self) -> str | None:
+        """Compatibility only (the Curiosity branch asks `services.groq_key is not None`): truthy when a model is
+        configured. It is NOT a key. Remove once nothing uses it."""
+        return "configured" if self.models_available else None
 
     def new_meter(self) -> Meter | None:
         """A fresh, independent model client for one request thread (the worker's own is not shared)."""
-        return Meter(GroqClient(self.groq_key, self.http), self.config) if self.groq_key else None
+        return Meter(self.router.clone(), self.config) if self.router else None
 
     def close(self) -> None:
         self.http.close()
 
 
-def build_services(environ=os.environ) -> Services:
+def build_services(environ=os.environ, models_path: Path = MODELS_FILE) -> Services:
     http = httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=45, follow_redirects=True)
-    services = Services(http=http, config=ModelConfig.load())
+    config = ModelConfig.load_safe(models_path)
+    services = Services(http=http, config=config)
+    if config.error:
+        services.notes.append(f"Model settings are unusable, so models are off: {config.error}")
+        return services
     if environ.get("PIA_NO_MODELS"):
         services.notes.append("Models are switched off (PIA_NO_MODELS).")
         return services
-    try:
-        services.groq_key = get_groq_api_key()
+    router = ModelRouter(config.registry, http, limiters=services.limiters, environ=environ)
+    ready, missing = [], []
+    for provider in config.task_providers():
+        ok, detail = router.key_status(provider)
+        (ready if ok else missing).append((provider, detail))
+    if ready:
+        services.router = router
         services.llm = services.new_meter()
-    except ConfigError:
-        services.notes.append("No GROQ_API_KEY: summaries, briefs and model assessment are off; ranking uses deterministic signals.")
+        for provider, detail in missing:
+            services.notes.append(f"{detail} for model provider {provider}: tasks that use it will fail until it is set.")
+    else:
+        what = "; ".join(detail for _, detail in missing)
+        hint = "" if config.from_file else " (no config/models.toml; copy config/models.example.toml to choose a provider)"
+        services.notes.append(f"No model is configured ({what}){hint}: summaries, briefs and model assessment are off; ranking uses deterministic signals.")
+    for warning in config.warnings():
+        services.notes.append(warning)
     if not services.config.jev_enabled:
         # Groq-only operation (the default). The Jev key is not even read, so nothing can reach TypeSafe's API.
         return services
@@ -112,6 +140,13 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
         stats["budget"] = "daily model budget reached; model steps skipped"
         llm = None
 
+    def llm_for(task: str):
+        """The model client for one task, or None when `[budget] unpriced = "stop"` and its model has no price."""
+        if llm is not None and config.blocked(task):
+            stats.setdefault("unpriced_skipped", []).append(task)
+            return None
+        return llm
+
     if fetch:
         def do_acquire():
             results = acquire(conn, services.http, now, only=only, force=force)
@@ -124,12 +159,15 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
     _step(stats, "prescored", lambda: rescore(conn, now, item_ids=[row["id"] for row in conn.execute(
         "SELECT id FROM items WHERE stage = 'classified' AND model_importance IS NULL AND score = 0")]))
 
-    if llm is not None:
+    assess_llm = llm_for("assess")
+    if assess_llm is not None:
         def do_assess():
-            report = assess_pending(conn, llm, config.model_for("assess"), now, limit=int(config.budget["assess_items_per_cycle"]))
+            report = assess_pending(conn, assess_llm, config.model_for("assess"), now, limit=int(config.budget["assess_items_per_cycle"]))
             return {"assessed": report.assessed, "failed_items": report.failed_items, "failed_batches": report.failed_batches,
                     "remaining": report.remaining, "stopped_early": report.stopped_early}
         _step(stats, "assess", do_assess)
+
+    extract_llm = llm_for("extract")
 
     def do_opportunities():
         done = {"model": 0, "rules": 0}
@@ -137,7 +175,7 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
             content = conn.execute("SELECT LENGTH(COALESCE(content, '')) FROM items WHERE id = ?", (item_id,)).fetchone()[0]
             if content < 400:  # a bare link: read the posting itself before extracting from it
                 reader.fetch_text(conn, services.http, item_id, now)
-            used = opportunities.extract_opportunity(conn, item_id, now, llm=llm, model=config.model_for("extract"))
+            used = opportunities.extract_opportunity(conn, item_id, now, llm=extract_llm, model=config.model_for("extract"))
             done[used] = done.get(used, 0) + 1
         return done
     _step(stats, "opportunities", do_opportunities)
@@ -151,7 +189,8 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
     _step(stats, "ranked", lambda: refresh_rank(conn, now))
     _step(stats, "notifications", lambda: len(notify.evaluate(conn, now)))
 
-    if llm is not None:
+    brief_llm = llm_for("brief")
+    if brief_llm is not None:
         def do_briefs():
             written = 0
             for item in queries.featured(conn, now):
@@ -160,7 +199,7 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
                 if conn.execute("SELECT 1 FROM briefs WHERE item_id = ?", (item["id"],)).fetchone():
                     continue
                 try:
-                    write_brief(conn, llm, config.model_for("brief"), item["id"], now)
+                    write_brief(conn, brief_llm, config.model_for("brief"), item["id"], now)
                     written += 1
                 except LLMError as exc:
                     log.warning("brief for item %s failed: %s", item["id"], exc)
@@ -168,9 +207,10 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
             return written
         _step(stats, "briefs", do_briefs)
 
+    source_eval_llm = llm_for("source_eval")
     if fetch and _due(conn, "discovery_last", DISCOVERY_EVERY, now):
         def do_discovery():
-            found = discovery.discover_from_links(conn, services.http, now, llm=llm, model=config.model_for("source_eval"))
+            found = discovery.discover_from_links(conn, services.http, now, llm=source_eval_llm, model=config.model_for("source_eval"))
             db.set_setting(conn, "discovery_last", db.iso(now))
             conn.commit()
             return len(found)

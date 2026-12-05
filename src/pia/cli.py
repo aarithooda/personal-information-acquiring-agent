@@ -14,7 +14,7 @@ from rich.markdown import Markdown
 
 from pia.briefing.curate import EnrichmentFailed, make_curator
 from pia.collect import collect
-from pia.config import DEFAULT_DB, DEFAULT_PROFILE, DEFAULT_SOURCES, ConfigError, get_groq_api_key, get_jev_api_key, get_jev_model
+from pia.config import DEFAULT_DB, DEFAULT_PROFILE, DEFAULT_SOURCES, ConfigError, find_key, get_jev_api_key, get_jev_model
 from pia.db import connect
 from pia.doctor import run_checks
 from pia.history import DatabaseMissing, connect_readonly, default_briefing_id, get_briefing, list_briefings
@@ -22,8 +22,10 @@ from pia.http import USER_AGENT
 from pia.jev.client import DEFAULT_MODEL, JevClient
 from pia.jev.design import CURRENT_DESIGN
 from pia.jev.triage import make_jev_triage
-from pia.llm.client import LLM, GroqClient
+from pia.intel.usage import ModelConfig
+from pia.llm.client import LLM
 from pia.llm.enrich import enrich_pending
+from pia.llm.router import ModelRouter
 from pia.pipeline import AllSourcesFailed, run_briefing
 from pia.profile import Profile, ProfileError, load_profile
 from pia.sources.registry import load_sources
@@ -110,7 +112,7 @@ def _briefing(settings: Settings) -> None:
         console.print(f"[dim]{note}[/dim]")
         with console.status("Checking sources and reading what's new..."):
             try:
-                result = run_briefing(conn, client, sources, now, prepare=make_curator(llm, triage=triage, profile=profile))
+                result = run_briefing(conn, client, sources, now, prepare=make_curator(llm, triage=triage, profile=profile, editor_model=v1_models()[1], triage_model=v1_models()[0]))
             except AllSourcesFailed as exc:
                 console.print(f"[red]Could not reach any source, so nothing was recorded.[/red]\n{exc}")
                 raise typer.Exit(1)
@@ -125,7 +127,22 @@ def _http_client() -> httpx.Client:
 
 
 def make_llm(client: httpx.Client) -> LLM:
-    return GroqClient(get_groq_api_key(), client)
+    """The model client for the v1 commands: the same router the platform uses. Raises ConfigError (naming the
+    missing key variable, never a key) when the providers behind the v1 tasks are not usable."""
+    config = ModelConfig.load()  # ConfigError if config/models.toml is unusable
+    router = ModelRouter(config.registry, client)
+    for task in ("v1_triage", "v1_editor"):
+        provider = config.resolve(config.model_for(task)).provider
+        spec = config.registry.providers[provider]
+        if not spec.local and spec.key_env:
+            find_key(spec.key_env)  # raises ConfigError with the "put a line ... in .env" message
+    return router
+
+
+def v1_models() -> tuple[str, str]:
+    """(Stage 1 triage model, Stage 2 editor model) for the v1 commands, as provider:model names."""
+    config = ModelConfig.load()
+    return str(config.resolve(config.model_for("v1_triage"))), str(config.resolve(config.model_for("v1_editor")))
 
 
 def make_jev(client: httpx.Client) -> JevClient:
@@ -184,7 +201,7 @@ def enrich(
             raise typer.Exit(1)
         typer.echo(note)
         now = datetime.now(timezone.utc)
-        report = triage(conn, now, limit=limit) if triage else enrich_pending(conn, llm, now, limit=limit)
+        report = triage(conn, now, limit=limit) if triage else enrich_pending(conn, llm, now, limit=limit, model=v1_models()[0])
 
     typer.echo(f"Enriched {report.enriched}; {report.remaining} still pending"
                + (" (stopped early after repeated failures)" if report.stopped_early else ""))

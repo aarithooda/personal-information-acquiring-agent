@@ -148,7 +148,7 @@ def compute(
 def _fit_enabled() -> bool:
     from pia.intel.usage import ModelConfig  # imported here: usage depends on the model layer, scoring does not
 
-    return ModelConfig.load().jev_enabled
+    return ModelConfig.load_safe().jev_enabled
 
 
 def rescore(conn: sqlite3.Connection, now: datetime, *, item_ids: list[int] | None = None, use_fit: bool | None = None) -> int:
