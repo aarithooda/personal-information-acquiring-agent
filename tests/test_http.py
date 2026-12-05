@@ -117,3 +117,10 @@ def test_source_errors_carry_the_http_status_so_callers_can_tell_why_a_request_f
     with pytest.raises(Err) as network:
         get_with_retry(make_client(Script(httpx.ConnectError("boom"))), "https://x.test", retries=0, sleep=lambda s: None)
     assert network.value.status is None  # no response at all
+
+
+def test_a_refused_request_keeps_the_start_of_the_response_body_on_the_error():
+    client = httpx.Client(transport=httpx.MockTransport(lambda request: httpx.Response(400, text="x" * 5000)))
+    with pytest.raises(SourceError) as excinfo:
+        request_with_retry(client, "POST", "https://example.org/x", sleep=lambda s: None)
+    assert excinfo.value.status == 400 and len(excinfo.value.body) == 2000 and "xxx" not in str(excinfo.value)

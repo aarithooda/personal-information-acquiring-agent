@@ -33,13 +33,15 @@ def make_curator(
     llm: LLM,
     *,
     editor_model: str = STAGE2_MODEL,
+    triage_model: str | None = None,
     triage: Callable[[sqlite3.Connection, datetime], object] | None = None,
     profile: Profile | None = None,
 ) -> Prepare:
     """`triage(conn, now)` is Stage 1. Default: the LLM triage (unchanged). Pass make_jev_triage(...) to use Jev.
     `profile`, if given, is shown to the editor (Stage 2) so its choices and explanations follow the reader's own words."""
     profile_text = profile.llm_text() if profile else None
-    run_triage = triage or (lambda conn, now: enrich_pending(conn, llm, now))
+    triage_args = {"model": triage_model} if triage_model else {}
+    run_triage = triage or (lambda conn, now: enrich_pending(conn, llm, now, **triage_args))
 
     def prepare(
         conn: sqlite3.Connection,

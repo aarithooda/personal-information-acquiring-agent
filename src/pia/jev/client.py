@@ -10,7 +10,7 @@ enforce the documented limits locally (a Score has 2-10 levels, a Choice at most
 is validated into typed models. The point is the same as our strict-JSON rule for the LLM stage: downstream code
 only ever sees values it can trust the SHAPE of. (Shape, not correctness: a well-formed answer can still be wrong.)
 
-Like the Groq client this is plain httpx over our shared retry layer rather than the vendor SDK: the whole API is
+Like the model adapters this is plain httpx over our shared retry layer rather than the vendor SDK: the whole API is
 one JSON endpoint, so the SDK would add a dependency without adding capability.
 
 Errors reuse the LLM taxonomy so the triage code can treat both providers the same way:
@@ -26,7 +26,7 @@ import httpx
 from pydantic import BaseModel, Field, ValidationError
 
 from pia.http import SourceError, request_with_retry
-from pia.llm.client import LLMBadOutput, LLMUnavailable
+from pia.llm.client import LLMBadOutput, LLMMisconfigured, LLMUnavailable
 
 BASE_URL = "https://api.typesafe.ai"
 DEFAULT_MODEL = "jev-latest"  # an alias that moves with releases; pin e.g. "jev-1.13.0" for reproducibility
@@ -154,6 +154,8 @@ class JevClient:
             # "no answer". The message holds the URL and status only, never headers, so the key cannot leak.
             if exc.status in (400, 422):
                 raise LLMBadOutput(f"Jev rejected the request: {exc}") from exc
+            if exc.status in (401, 403):
+                raise LLMMisconfigured(f"Jev refused the credentials (check the key): {exc}") from exc
             raise LLMUnavailable(f"Jev request failed: {exc}") from exc
 
     def system_one(self, state: Any, questions: Mapping[str, dict]) -> SystemOneResponse:

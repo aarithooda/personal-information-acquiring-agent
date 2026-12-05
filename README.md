@@ -45,9 +45,8 @@ python -m venv .venv
 pip install -e ".[dev]"
 ```
 
-Optional but recommended, for summaries and briefs: copy `.env.example` to `.env` and set `GROQ_API_KEY` (a free
-key from console.groq.com is enough). Without any key PIA still acquires, classifies, ranks and links items; it
-just cannot write summaries.
+Optional but recommended, for summaries and briefs: choose a model provider (see [Bring your own model](#bring-your-own-model)
+below). Without one PIA still acquires, classifies, ranks and links items; it just cannot write summaries.
 
 Optional: copy `config/personal.example.toml` to `config/personal.toml` and edit it (your university's name, your
 stage, starting interest levels). It is git-ignored.
@@ -87,10 +86,11 @@ The platform keeps its data in `data/platform.db` (`--data` or `PIA_DATA` to cha
 |---|---|---|
 | `config/taxonomy.toml` | The spaces, their vocabulary and seed topics | yes |
 | `config/catalog.toml` | The vetted source catalogue (142 sources, each one fetched and checked) | yes |
-| `config/models.toml` | Which model does which job, budgets, and prices for the cost meter | yes |
+| `config/models.example.toml` | Reference for choosing a model provider: one commented block per provider | yes |
+| `config/models.toml` | Your model provider, which model does which job, budgets, and prices for the cost meter | **no** (git-ignored; copy it from the example) |
 | `config/personal.toml` | Your starting profile | **no** (git-ignored) |
 | `config/interests.toml` | Your written taste; read only by v1 and by Jev when it is switched on | **no** (git-ignored) |
-| `.env` | API keys. Only `GROQ_API_KEY` is used | **no** (git-ignored) |
+| `.env` | API keys: one per provider you use (see `.env.example`) | **no** (git-ignored) |
 
 A catalogue entry looks like this. Day to day you add sources in the app (Sources, Add a source) instead:
 
@@ -116,16 +116,46 @@ sources -> acquire -> classify -> assess -> rank -> relate -> notify
 
 Deterministic code does everything it can: deduplication by canonical URL, sorting items into spaces, matching
 topics, popularity percentiles, finding related items, and ranking. Models are called in three places only:
-a batched assessment of new items (`openai/gpt-oss-20b` on Groq), full briefs and opportunity extraction
-(`openai/gpt-oss-120b`), and evaluating suggested sources. Every call is metered; the System page shows the cost,
+a batched assessment of new items (a cheap model), full briefs and opportunity extraction (a stronger one), and
+evaluating suggested sources. You choose the provider and models. Every call is metered; the System page shows the cost,
 and a daily budget stops model calls when reached.
 
-**Groq is the only external model provider PIA uses.** Jev (TypeSafe's decision model) is still integrated, as
+**Any chat-model provider works** (Groq, OpenAI, Anthropic, Gemini, Mistral, DeepSeek, OpenRouter, Together, or a
+local model through Ollama or LM Studio): providers are configuration, not code. Jev (TypeSafe's decision model) is still integrated, as
 an optional second opinion on personal fit, but it is **dormant**: with `jev = false` under `[providers]` in
 `config/models.toml` (the default) PIA makes no Jev call, does not read the Jev key, and ignores any Jev
 judgement stored earlier when ranking. The project's own blind evaluation
 ([docs/evaluation.md](docs/evaluation.md)) showed Jev ranks above chance and could **not** show it is better
 than the LLM triage, so no claim of superiority is made and nothing depends on it.
+
+## Bring your own model
+
+PIA works with any chat-model provider, and its own judgements never depend on a particular one.
+
+1. **Choose a provider.** Verified by the maintainer: Groq, OpenAI, Anthropic and Ollama (a model on your own machine).
+   Gemini, Mistral, DeepSeek, OpenRouter, Together and LM Studio should work; they are not verified by the maintainer.
+2. Copy `config/models.example.toml` to `config/models.toml` and uncomment **one** provider block. There is no
+   default: until you choose, PIA runs without models.
+3. Put that provider's key in `.env` (the variable name is in the block and in `.env.example`). Local providers need no key.
+   For Anthropic, also run `pip install -e ".[anthropic]"`.
+4. Run `pia doctor` (offline checks) and then `pia doctor --online`, which makes **one tiny billed call per remote
+   provider**, typically a small fraction of a cent.
+
+Things to know:
+
+- **Quality varies.** PIA's prompts were tuned on OpenAI's gpt-oss models. Another model may judge significance more
+  strictly or loosely, or write thinner briefs. Every answer is checked against its schema locally, with one repair
+  retry, but whether the judgement is good is yours to decide. Judgements store the provider, model and prompt
+  version, so a mixed history stays traceable.
+- **Cost.** Prices live in `config/models.toml`. A remote model with no price is **not counted** toward the daily
+  budget, and PIA says so (System page, `pia doctor`) instead of showing $0. Set `unpriced = "stop"` under `[budget]`
+  to refuse such models. Local models are shown as local.
+- **Privacy.** Item text goes to the provider you configure (see below). Check its data-handling terms.
+- **Local models.** Ollama's default context window is small and long prompts are cut silently: raise it (for example
+  `OLLAMA_CONTEXT_LENGTH=16384`) and keep `max_request_tokens` at or below it. Batched assessment on a laptop is slow.
+- **Limits.** `max_request_tokens`, `rpm`, `tpm` and `tpd` can be set per provider so PIA stays inside a free tier.
+- Trying PIA with no key and no network: `PIA_FAKE_MODELS=1 pia run-once --data data/scratch/demo.db` answers every
+  model job with a clearly marked placeholder.
 
 Design documents: [product requirements](docs/platform/PRD.md), [architecture and decisions](docs/platform/ARCHITECTURE.md),
 [audit of v1](docs/platform/AUDIT.md), [sources](docs/platform/SOURCES.md), [operations](docs/platform/OPERATIONS.md).
@@ -137,9 +167,10 @@ Status: [what remains and who it waits on](docs/platform/ROADMAP.md), and
 - **Your data stays local.** The database, backups, keys, `config/personal.toml` and `config/interests.toml` are
   git-ignored.
 - **What leaves your machine.**
-  - **Sent to Groq:** item titles and source text for assessment and briefs; for briefs, a short description of
-    you (your stage, the spaces and topics you rate highly). Not your name, not your university, not your reading
-    history.
+  - **Sent to the provider(s) you configure:** item titles and source text for assessment and briefs; for briefs, a
+    short description of you (your stage, the spaces and topics you rate highly). Not your name, not your
+    university, not your reading history. Nothing leaves the machine for a `local` provider (Ollama, LM Studio).
+    With no provider configured, nothing is sent anywhere.
   - **Sent to Jev (TypeSafe):** nothing. Jev is switched off. If you ever switch it on (`[providers] jev = true`,
     plus a key and `config/interests.toml`), it would receive the item (source type, title, up to 500 characters
     of text) and the slices of that profile its questions point at, not your name.
@@ -181,12 +212,12 @@ own database (`data/pia.db`):
 
 | Command | What it does |
 |---|---|
-| `pia` | Fetch, triage, rank and print a briefing (needs `GROQ_API_KEY`). |
+| `pia` | Fetch, triage, rank and print a briefing (needs a configured model provider). |
 | `pia collect`, `pia enrich` | The two halves of that, separately. |
 | `pia status`, `pia history`, `pia show` | Read-only inspection of past briefings. |
 | `pia doctor` | Checks setup; never prints a key. `--online` also tests the network. |
 
-v1 also uses Groq by default (`--triage llm`). Its Stage 1 can use Jev only when asked for: set
+v1 uses your configured model by default (`--triage llm`; the `v1_triage` and `v1_editor` tasks follow `assess` and `brief`). Its Stage 1 can use Jev only when asked for: set
 `TYPESAFE_API_KEY`, copy `config/interests.example.toml` to `config/interests.toml`, and pass `--triage jev`
 (or `--triage auto`). Details: [docs/jev.md](docs/jev.md),
 [docs/design.md](docs/design.md) (the v1 decision log) and [docs/reading-the-code.md](docs/reading-the-code.md).
