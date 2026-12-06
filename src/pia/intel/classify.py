@@ -130,7 +130,10 @@ class TopicMatcher:
             loose_pattern = _phrase_pattern(loose)
             strict_pattern = re.compile(r"(?<![A-Za-z0-9])(?:" + "|".join(re.escape(n) for n in strict) + r")(?![A-Za-z0-9])") if strict else None
             if loose_pattern or strict_pattern:
-                matcher.patterns.append((row["id"], loose_pattern, strict_pattern))
+                # The needles are a cheap pre-check: a pattern can only match if one of its phrases occurs as plain text,
+                # and with thousands of topics the regexes alone cost most of a second per item.
+                loose_needles = tuple(sorted({n.strip().lower() for n in loose if n.strip()}))
+                matcher.patterns.append((row["id"], loose_pattern, strict_pattern, loose_needles, tuple(strict)))
         return matcher
 
     def match(self, title: str, text: str) -> dict[int, float]:
@@ -138,10 +141,15 @@ class TopicMatcher:
         body = (text or "")[:TEXT_WINDOW]
         title_l, body_l = title.lower(), body.lower()
         found: dict[int, float] = {}
-        for topic_id, loose, strict in self.patterns:
-            if (loose and loose.search(title_l)) or (strict and strict.search(title)):
+        for topic_id, loose, strict, loose_needles, strict_needles in self.patterns:
+            in_title = (loose and any(n in title_l for n in loose_needles) and loose.search(title_l)) or (
+                strict and any(n in title for n in strict_needles) and strict.search(title))
+            if in_title:
                 found[topic_id] = 1.0
-            elif (loose and loose.search(body_l)) or (strict and strict.search(body)):
+                continue
+            in_body = (loose and any(n in body_l for n in loose_needles) and loose.search(body_l)) or (
+                strict and any(n in body for n in strict_needles) and strict.search(body))
+            if in_body:
                 found[topic_id] = 0.6
         return found
 
@@ -149,8 +157,11 @@ class TopicMatcher:
 # ---------- applying it ----------
 
 
+COMMIT_EVERY = 50
+
+
 def classify_new(conn: sqlite3.Connection, lexicon: Lexicon | None = None, *, limit: int = 5000) -> int:
-    """Classify every item at stage 'new'. Returns how many were classified. Commits once."""
+    """Classify every item at stage 'new'. Returns how many were classified. Commits every COMMIT_EVERY items."""
     rows = conn.execute(
         """SELECT i.*, s.kind AS source_kind, s.domains AS source_domains, s.general, s.purpose
            FROM items i LEFT JOIN sources s ON s.id = i.source_id
@@ -163,7 +174,11 @@ def classify_new(conn: sqlite3.Connection, lexicon: Lexicon | None = None, *, li
     domain_ids = {row["slug"]: row["id"] for row in conn.execute("SELECT id, slug FROM domains")}
     opportunity_domains = lexicon.opportunity_domains()
 
-    for row in rows:
+    for done, row in enumerate(rows, start=1):
+        if done % COMMIT_EVERY == 0:
+            # Short write transactions: the web app's own writes (opening an item, saving it) must never wait out
+            # a long classification run, and an interrupted run keeps what it has finished.
+            conn.commit()
         signals = json.loads(row["signals"])
         source_domains = json.loads(row["source_domains"] or "[]")
         scores = lexicon.domain_scores(row["title"], row["content"] or "", source_domains, bool(row["general"]), signals.get("categories") or [])
