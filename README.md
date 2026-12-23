@@ -132,8 +132,9 @@ than the LLM triage, so no claim of superiority is made and nothing depends on i
 
 PIA works with any chat-model provider, and its own judgements never depend on a particular one.
 
-1. **Choose a provider.** Verified by the maintainer: Groq, OpenAI, Anthropic and Ollama (a model on your own machine).
-   Gemini, Mistral, DeepSeek, OpenRouter, Together and LM Studio should work; they are not verified by the maintainer.
+1. **Choose a provider.** Verified by the maintainer: Groq, which is in regular use.
+   OpenAI, Anthropic, Ollama (a model on your own machine), Gemini, Mistral, DeepSeek, OpenRouter, Together and LM Studio
+   should work and are covered by tests with simulated replies; they are not verified by the maintainer.
 2. Copy `config/models.example.toml` to `config/models.toml` and uncomment **one** provider block. There is no
    default: until you choose, PIA runs without models.
 3. Put that provider's key in `.env` (the variable name is in the block and in `.env.example`). Local providers need no key.
@@ -154,7 +155,7 @@ Things to know:
 - **Local models.** Ollama's default context window is small and long prompts are cut silently: raise it (for example
   `OLLAMA_CONTEXT_LENGTH=16384`) and keep `max_request_tokens` at or below it. Batched assessment on a laptop is slow.
 - **Limits.** `max_request_tokens`, `rpm`, `tpm` and `tpd` can be set per provider so PIA stays inside a free tier.
-- Trying PIA with no key and no network: `PIA_FAKE_MODELS=1 pia run-once --data data/scratch/demo.db` answers every
+- Trying PIA with no key: `PIA_FAKE_MODELS=1 pia run-once --data data/scratch/demo.db` fetches real public items and answers every
   model job with a clearly marked placeholder.
 
 Design documents: [product requirements](docs/platform/PRD.md), [architecture and decisions](docs/platform/ARCHITECTURE.md),
@@ -187,7 +188,7 @@ Status: [what remains and who it waits on](docs/platform/ROADMAP.md), and
 pytest
 ```
 
-868 tests, no network (a guard makes any real connection fail), no API keys. GitHub Actions runs them on every
+About 1,200 tests, no network (a guard makes any real connection fail), no API keys. GitHub Actions runs them on every
 pull request to `main`, on Ubuntu and Windows. They cover acquisition and
 failure handling, deduplication, migrations, ranking, personalisation, state transitions, opportunity extraction
 and deadlines, notifications, the API, authentication, the guarded fetcher, and the browser-side logic (with Node).

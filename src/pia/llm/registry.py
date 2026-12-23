@@ -42,7 +42,7 @@ class ProviderSpec:
     schema_error_markers: tuple[str, ...] = ()  # 400 bodies that mean "the answer broke the schema"
     extra_body: dict = field(default_factory=dict)  # merged into every request
     local: bool = False  # no key, calls cost nothing, data stays on this machine
-    verified: bool = False  # the maintainer has checked this provider (presets only; informational)
+    verified: bool = False  # the maintainer has run this provider live (presets only; informational)
     note: str = ""  # shown by the doctor, e.g. the Ollama context-window warning
 
 
@@ -58,10 +58,10 @@ PRESETS: dict[str, ProviderSpec] = {
     "groq": ProviderSpec("groq", base_url="https://api.groq.com/openai/v1", key_env="GROQ_API_KEY", key_prefix="gsk_", structured="strict",
                          schema_error_markers=("json_validate_failed",), verified=True),
     "openai": ProviderSpec("openai", base_url="https://api.openai.com/v1", key_env="OPENAI_API_KEY", structured="strict",
-                           temperature=False, verified=True,
+                           temperature=False,
                            note="Reasoning models reject a non-default temperature, so none is sent."),
     "anthropic": ProviderSpec("anthropic", type="anthropic", key_env="ANTHROPIC_API_KEY", structured="strict",
-                              temperature=False, verified=True,
+                              temperature=False,
                               note="Uses the official SDK: install the extra with `pip install -e .[anthropic]`."),
     "gemini": ProviderSpec("gemini", base_url="https://generativelanguage.googleapis.com/v1beta/openai", key_env="GEMINI_API_KEY",
                            structured="schema"),
@@ -74,7 +74,7 @@ PRESETS: dict[str, ProviderSpec] = {
     "together": ProviderSpec("together", base_url="https://api.together.xyz/v1", key_env="TOGETHER_API_KEY", structured="schema",
                              max_tokens_param="max_tokens", note="Per-model support for structured output varies."),
     "ollama": ProviderSpec("ollama", base_url="http://localhost:11434/v1", structured="schema", local=True, max_tokens_param="max_tokens",
-                           max_request_tokens=6000, verified=True,
+                           max_request_tokens=6000,
                            note="Ollama's default context window is small and long prompts are cut silently: raise num_ctx (see the README)."),
     "lmstudio": ProviderSpec("lmstudio", base_url="http://localhost:1234/v1", structured="schema", local=True, max_tokens_param="max_tokens"),
     "fake": ProviderSpec("fake", type="fake", structured="strict", local=True, note="Test double: answers locally, makes no network call."),

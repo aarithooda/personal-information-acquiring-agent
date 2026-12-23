@@ -73,7 +73,7 @@ def test_presets_cover_the_ten_providers_plus_the_fake():
     assert PRESETS["anthropic"].type == "anthropic" and PRESETS["groq"].type == "openai"
     assert PRESETS["ollama"].local and PRESETS["ollama"].key_env is None
     assert PRESETS["groq"].key_env == "GROQ_API_KEY" and PRESETS["groq"].schema_error_markers == ("json_validate_failed",)
-    assert {n for n, p in PRESETS.items() if p.verified} == {"groq", "openai", "anthropic", "ollama"}
+    assert {n for n, p in PRESETS.items() if p.verified} == {"groq"}  # live use only; tests with fakes do not count
 
 
 def test_a_providers_table_overrides_only_what_it_names():

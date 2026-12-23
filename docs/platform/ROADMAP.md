@@ -44,7 +44,7 @@ Status words mean exactly this:
 | Cost tracking | Tested | Per call, per task; daily budget enforced |
 | Continuous integration | Tested | `.github/workflows/tests.yml` runs the suite on every pull request targeting `main`: Ubuntu (Python 3.11, 3.12) and Windows (3.11), no secrets. Its first run found one environment-only failure (forced terminal colours in `--help` output), fixed in the workflow |
 
-Automated tests: 868, no network, no keys.
+Automated tests: about 1,200, no network, no keys.
 
 Before publication (2026-11-16) an audit checked every tracked file and every commit: no API key value or
 key-shaped string, no database or env file, no personal email, no machine path, and none of the private terms in

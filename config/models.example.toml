@@ -24,7 +24,7 @@
 # PIA's prompts were tuned on OpenAI's gpt-oss models. Other models may judge significance more strictly or loosely and
 # write thinner or longer briefs. Replies are always validated locally, with one repair retry, but quality is yours to judge.
 #
-# Verified by the maintainer: Groq, OpenAI, Anthropic and Ollama. The other six presets should work; not verified by the
+# Verified by the maintainer: Groq (in regular use). The other nine presets should work; not verified by the
 # maintainer. If one does not, `pia doctor --online` says why, and `[providers.<name>]` can fix the capability.
 
 # >>> BLOCK common
@@ -59,7 +59,7 @@
 # <<< END
 
 # ---------------------------------------------------------------------------------------------------------------------
-# OpenAI (verified by the maintainer). Key: OPENAI_API_KEY from platform.openai.com.
+# OpenAI: should work; not verified by the maintainer. Key: OPENAI_API_KEY from platform.openai.com.
 # Prices: https://openai.com/api/pricing (the gpt-5-mini figure is from third-party listings in December 2026: verify it,
 # and add a price for gpt-5 yourself).
 # Reasoning models reject a non-default temperature, so the preset sends none.
@@ -76,7 +76,7 @@
 # <<< END
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Anthropic (verified by the maintainer). Key: ANTHROPIC_API_KEY from console.anthropic.com.
+# Anthropic: should work; not verified by the maintainer. Key: ANTHROPIC_API_KEY from console.anthropic.com.
 # Needs the optional SDK: `pip install -e .[anthropic]`.  Prices: https://platform.claude.com/docs/en/about-claude/pricing
 # (not filled in here: the published figures changed between sources; add `[models."anthropic:<model>"]` input/output).
 # If a model rejects the effort setting PIA sends for some jobs, add `reasoning_effort = false` to that model's table.
@@ -89,7 +89,7 @@
 # <<< END
 
 # ---------------------------------------------------------------------------------------------------------------------
-# Ollama (verified by the maintainer): a model on your own machine; nothing leaves it. No key. Start Ollama first.
+# Ollama: should work; not verified by the maintainer. A model on your own machine; nothing leaves it. No key. Start Ollama first.
 # Ollama's default context window is small and long prompts are cut SILENTLY. Raise it (for example `OLLAMA_CONTEXT_LENGTH=16384`
 # in Ollama's environment, or `num_ctx` in a Modelfile), and keep `max_request_tokens` at or below it. Batched assessment
 # on a laptop is slow; a cycle may take a long while. Local models are free: they show as "local" on the System page.

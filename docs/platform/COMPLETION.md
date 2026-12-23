@@ -202,7 +202,7 @@ constants).
 | Audit of the existing system; existing data preserved | Complete | `AUDIT.md`; v1's database was only read. |
 | PRD separating agreed, proposed, open and deferred | Complete | `PRD.md`. |
 | Architecture, decisions, roadmap, limitations and assumptions | Complete | `ARCHITECTURE.md`, `ROADMAP.md`. |
-| Meaningful tests for the listed behaviours | Complete | 868 tests. |
+| Meaningful tests for the listed behaviours | Complete | About 1,200 tests. |
 | Tests run automatically on pull requests | Complete | `.github/workflows/tests.yml`, on Ubuntu and Windows. |
 | Performance under realistic workloads | Partial | Observed at about 1,800 items (one slow page was found and fixed). No load test. |
 | Frontend behaviour verified | Partial | By hand in a browser and by logic tests; no automated end-to-end tests. |
