@@ -110,7 +110,7 @@ def test_the_query_has_no_generic_keywords_and_carries_the_window_and_exclusions
 
 def test_decide_trusted_senders_keywords_and_exclusions():
     rules = dict(senders=[TRUSTED, "@trusted-domain.example"], keywords=gmail.DEFAULT_KEYWORDS,
-                 exclude_subjects=gmail.DEFAULT_EXCLUDE_SUBJECTS, exclude_senders=gmail.DEFAULT_EXCLUDE_SENDERS)
+                 exclude_subjects=gmail.DEFAULT_EXCLUDE_SUBJECTS, exclude_senders=["noreply@mail.example.edu"])
     assert gmail.decide(TRUSTED, "Timetable for the end-term exams", "", **rules) == (True, "trusted sender")
     assert gmail.decide("DEAN@Institute.Example", "Anything", "", **rules)[0]  # addresses compare case-insensitively
     assert gmail.decide("x@trusted-domain.example", "Hello", "", **rules)[0]
@@ -118,22 +118,23 @@ def test_decide_trusted_senders_keywords_and_exclusions():
     assert gmail.decide("club@institute.example", "Trek to Har Ki Dun", "Register now. Workshop on weekend. Notice.", **rules)[0] is False
     assert gmail.decide(TRUSTED, "Notice for Ph.D. Viva-Voce Examination of Mr X", "internship", **rules)[0] is False  # exclusion beats trust
     assert gmail.decide("club@institute.example", "Revival of the old library", "internship", **rules)[0]  # "viva" is a whole word only
-    assert gmail.decide("noreply-emailsupport@iitr.ac.in", "Updates: Your List of Quarantined Emails", "", **rules)[0] is False
+    assert gmail.decide("noreply@mail.example.edu", "An internship for you", "", **rules) == (False, "excluded sender")
+    assert gmail.decide("someone@example.edu", "Updates: Your List of Quarantined Emails", "internship", **rules)[0] is False
     assert gmail.decide("someone@else.example", "Free pizza", "", **rules)[0] is False
     # keywords count in the subject or the first 600 characters of the body, not deep in a long circular
     deep = "Dear all. " + "x " * 400 + "There is an internship mentioned here."
     assert gmail.decide("club@institute.example", "Circular", deep, **rules)[0] is False
     assert gmail.decide("club@institute.example", "Circular", "An internship is announced for first years. " + deep, **rules) == (True, "keyword: internship")
-    assert gmail.decide("coordinator-bis@iitr.ac.in", "Re: Presentation competition on collaboration", "", **rules) == (True, "keyword: presentation competition")
-    for subject, word in (("Design for Bharat 2027 / Call for Participation", "call for participation"),
+    assert gmail.decide("coordinator@example.edu", "Re: Presentation competition on collaboration", "", **rules) == (True, "keyword: presentation competition")
+    for subject, word in (("Design Week 2027 / Call for Participation", "call for participation"),
                           ("Call for Expression of Interest | Student Astronomy Conference", "expression of interest"),
-                          ("Registrations Open ISTC 2027 - Quant & Trading Talent", "registrations open"),
-                          ("Invitation to Submit Research Papers: IRCABF 2027", "invitation to submit"),
-                          ("Recruitment for Mid Prep Problem Statement (Robotics) - Inter IIT Tech Meet", "problem statement")):
-        assert gmail.decide("gensec.technical@iitr.ac.in", subject, "", **rules) == (True, f"keyword: {word}")  # on the keyword path, not trusted
-    assert gmail.decide("gensec.technical@iitr.ac.in", "Headstart Lecture 01: STL", "", **rules)[0] is False
-    assert gmail.decide("hec@iitr.ac.in", "HEC: Kedarkantha Trek", "Register now", **rules)[0] is False  # HEC is not excluded, just not a keyword hit
-    assert gmail.decide("hec@iitr.ac.in", "HEC hackathon on trekking data", "", **rules)[0] is True
+                          ("Registrations Open 2027 - Quant & Trading Talent", "registrations open"),
+                          ("Invitation to Submit Research Papers: Conference 2027", "invitation to submit"),
+                          ("Recruitment for Problem Statement (Robotics) - Tech Meet", "problem statement")):
+        assert gmail.decide("secretary@example.edu", subject, "", **rules) == (True, f"keyword: {word}")  # on the keyword path, not trusted
+    assert gmail.decide("secretary@example.edu", "Lecture 01: STL", "", **rules)[0] is False
+    assert gmail.decide("outdoors@example.edu", "Winter Trek", "Register now", **rules)[0] is False  # not excluded, just not a keyword hit
+    assert gmail.decide("outdoors@example.edu", "Hackathon on trekking data", "", **rules)[0] is True
 
 
 # ---------- paging, the cursor, retries and duplicates ----------

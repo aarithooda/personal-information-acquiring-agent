@@ -94,6 +94,19 @@ def test_no_personal_details_are_in_tracked_files():
     assert not offenders, offenders
 
 
+def test_tracked_files_hold_no_real_email_addresses():
+    """Real addresses once reached the public repository through a default and its tests. Only reserved example domains may appear."""
+    tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
+    offenders = []
+    for name in tracked:
+        path = ROOT / name
+        if path.suffix in (".md", ".toml", ".py", ".js", ".html", ".ps1", ".bat", ".yml") and path.is_file():
+            for domain in re.findall(r"[\w.+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,})", path.read_text(encoding="utf-8", errors="ignore")):
+                if not re.search(r"(^|\.)(example|example\.(com|org|net|edu))$", domain.lower()) and domain.lower() != "github.com":
+                    offenders.append((name, domain))
+    assert not offenders, offenders
+
+
 def test_secret_files_are_git_ignored_and_the_example_holds_no_key():
     ignored = subprocess.run(["git", "check-ignore", ".env", ".env.txt", ".env.local", "data/platform.db", "data/secrets/gmail.json", "config/personal.toml"],
                              cwd=ROOT, capture_output=True, text=True).stdout.split()

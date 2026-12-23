@@ -55,7 +55,8 @@ DEFAULT_KEYWORDS = (
 KEYWORD_BODY_CHARS = 600  # how much of the body a keyword may appear in (the subject always counts)
 # Always dropped, even from a trusted sender: Ph.D. viva-voce notices and the spam-quarantine digest.
 DEFAULT_EXCLUDE_SUBJECTS = ("viva", "quarantined emails")
-DEFAULT_EXCLUDE_SENDERS = ("noreply-emailsupport@iitr.ac.in",)
+# Addresses are personal, so none is built in: they belong in the source's own `exclude_senders` setting.
+DEFAULT_EXCLUDE_SENDERS: tuple[str, ...] = ()
 SLICE = timedelta(days=1)  # mail is read one day at a time, oldest first, so the cursor can only move over finished days
 LIST_PAGE_SIZE = 100
 MAX_LIST_PAGES = 50  # per day: 5,000 matching messages in one day would mean the filters are wrong, and fails loudly
