@@ -101,7 +101,8 @@ Each stage is idempotent and resumable; an item records the stage it has reached
    (`gpt-oss-120b`), with deterministic date parsing as a check and a fallback.
 9. **Notify.** Unnotified items above the owner's thresholds become notifications, subject to caps, quiet hours
    and one-per-story.
-10. **Brief (lazy).** The full structured brief is written for featured items and on first open of any item.
+10. **Brief (lazy).** The full structured brief is written for the stories Today shows and on first open of any item (for a
+    Surprise me item, only when asked).
 
 ## Model routing
 

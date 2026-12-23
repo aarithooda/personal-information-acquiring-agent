@@ -32,7 +32,7 @@ from pia.llm.limits import RateLimiter
 from pia.llm.router import ModelRouter
 from pia.notify import engine as notify
 from pia.profile import Profile, ProfileError, load_profile
-from pia.store import db, queries
+from pia.store import db, today
 
 log = logging.getLogger(__name__)
 
@@ -198,7 +198,7 @@ def run_cycle(conn: sqlite3.Connection, services: Services, now: datetime, *, db
     if brief_llm is not None:
         def do_briefs():
             written = 0
-            for item in queries.featured(conn, now):
+            for item in today.briefing(conn, now):
                 if written >= int(config.budget["briefs_per_cycle"]):
                     break
                 if conn.execute("SELECT 1 FROM briefs WHERE item_id = ?", (item["id"],)).fetchone():

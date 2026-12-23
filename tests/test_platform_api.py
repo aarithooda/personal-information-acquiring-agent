@@ -53,12 +53,28 @@ def test_bootstrap_and_home_describe_the_library(world):
     assert len(home["featured"]) == 4 and home["deadlines"][0]["programme"] == "Agents hackathon" and home["deadlines"][0]["days_left"] == 16
 
 
+def test_visits_and_surprises_need_no_model_and_reading_home_changes_nothing(world):
+    client, conn = world["client"], world["conn"]
+    client.get("/api/home")
+    assert conn.execute("SELECT COUNT(*) FROM settings WHERE key = 'visit'").fetchone()[0] == 0
+    assert client.post("/api/visit").json() == {"away": None} and client.get("/api/home").json()["away"] is None
+    long = "A sentence long enough to be worth showing to a reader who has never seen this story before."
+    conn.execute("UPDATE items SET content = ? WHERE id = ?", (long, world["ids"]["primes"]))
+    conn.commit()
+    assert client.get("/api/surprise").json()["item"]["id"] == world["ids"]["primes"]
+    assert client.get("/api/surprise", params={"skip": f"{world['ids']['primes']},x,,-1"}).json() == {"item": None}
+
+
 def test_feeds_filter_by_space_state_kind_and_search(world):
     client, ids = world["client"], world["ids"]
     titles = lambda **params: [i["title"] for i in client.get("/api/items", params=params).json()["items"]]  # noqa: E731
     assert set(titles(domain="ai")) == {"AI agents in practice", "LLM evaluation is hard"} and titles(domain="mathematics") == ["A proof about prime numbers"]
     assert titles(kind="opportunity") == ["Agents hackathon"] and titles(q="prime") == ["A proof about prime numbers"] and titles(q="pri") == ["A proof about prime numbers"]
     assert titles(q='"; DROP TABLE items; --') == [] and titles(q="!!!") == []  # anything typed is safe to search for
+    conn = world["conn"]
+    conn.execute("UPDATE items SET kind = 'paper' WHERE id = ?", (ids["primes"],))
+    conn.commit()
+    assert "A proof about prime numbers" not in titles(kind="stories") and len(titles(kind="stories")) == 3 and titles(kind="paper") == ["A proof about prime numbers"]
     client.post(f"/api/items/{ids['llm']}/state", json={"read": True})
     assert titles(domain="ai", state="unread") == ["AI agents in practice"] and titles(domain="ai", state="read") == ["LLM evaluation is hard"]
     page = client.get("/api/items", params={"limit": 2}).json()

@@ -2,7 +2,7 @@
 
 PIA is a personal information intelligence platform. It runs continuously, acquires developments across the
 fields you care about, judges what matters, learns your interests, and brings the result to you: a web app with
-a Home page, a space per field, an opportunities tracker, and notifications on your desktop.
+a Today page, a space per field, an opportunities tracker, and notifications on your desktop.
 
 It is not a news aggregator, an RSS reader or a chatbot. You do not ask it questions; it works in the background
 and you read what it found.
@@ -14,7 +14,8 @@ and you read what it found.
 
 ## What it does
 
-- **Home**: the 5 to 12 items most worth your attention now, across every space, plus what is closing soon.
+- **Today**: seven stories worth your time across every space, each told once, plus what is closing soon. Come back after a
+  few days and it shows the best of what you missed. **Surprise me** opens a good story from any space.
 - **Spaces**: one per field (AI, software, mathematics, physics, robotics, quantitative finance, economics,
   geopolitics, startups, science and technology, research opportunities, hackathons and competitions, your
   university, security, space). Each has a complete feed with a **Latest** and an **Important** view.

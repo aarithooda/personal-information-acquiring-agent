@@ -1,7 +1,7 @@
 // The reader: one item in full, in a sheet over whatever page the owner was on. Each kind of item has its own facts.
 import { html, useEffect, useRef, useState } from "../vendor/preact-htm.js";
 import { api } from "./api.js";
-import { ErrorNote, Icon, IconButton, MarginNote, Skeleton, itemHref, publishItem, readingContext, toast, useOverlay } from "./ui.js";
+import { ErrorNote, Icon, IconButton, MarginNote, Skeleton, itemHref, publishItem, readingContext, surpriseMe, toast, useOverlay } from "./ui.js";
 import { KIND_LABELS, OPPORTUNITY_TYPES, TRACK_STATUSES, buildRoute, dueText, dueTone, fullDate, hostOf, reasons, safeUrl, timeAgo } from "./util.js";
 
 const RELATION = { same_story: "the same development, from another source", references: "cites or is cited by this", related: "related work" };
@@ -188,7 +188,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
         if (!live) return;
         setItem(data);
         api.open(id).then(() => { if (live) { setItem((now) => now && { ...now, read: true }); publishItem(id, { read: true }); refreshBoot(); } }, () => {});
-        writeBrief(data);
+        if (!route.query.surprise) writeBrief(data);  // browsing for fun never spends model calls by itself
       },
       (failure) => live && setError(failure.message),
     );
@@ -223,6 +223,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
       const current = state.current.item;
       if (event.key === "j") step(1);
       else if (event.key === "k") step(-1);
+      else if (event.key === "r" && state.current.route.query.surprise) surpriseMe();
       else if (event.key === "f") setFocus((value) => !value);
       else if (!current) return;
       else if (event.key === "s") state.current.change({ saved: !current.saved }, current.saved ? "Removed from Library" : "Saved to Library");
@@ -279,6 +280,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
         ${at >= 0 && html`<${IconButton} icon="up" label="Previous (K)" onClick=${() => step(-1)} className=${at === 0 ? "off" : ""} />
           <${IconButton} icon="down" label="Next (J)" onClick=${() => step(1)} className=${at >= ids.length - 1 ? "off" : ""} />
           <span class="crumb">${at + 1} of ${ids.length}</span>`}
+        ${route.query.surprise && html`<button class="btn small" title="Another good story (R)" onClick=${() => surpriseMe()}><${Icon} name="spark" size=${15} />Another</button>`}
         <span class="grow"></span>
         ${item && html`
           <button class=${"btn small" + (item.saved ? " on" : "")} aria-pressed=${item.saved} onClick=${() => change({ saved: !item.saved }, item.saved ? "Removed from Library" : "Saved to Library")}>
@@ -301,6 +303,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
             ${opportunity && html`<${OpportunityFacts} opportunity=${opportunity} onTrack=${track} />`}
             ${brief && brief.why && html`<div class="why-block"><small>Why it matters</small>${brief.why}</div>`}
             <${Brief} item=${item} brief=${brief} writing=${briefState === "writing"} />
+            ${item.can_brief && !brief && briefState === "idle" && html`<div><button class="btn small" onClick=${() => writeBrief(item)}>Write a full brief</button></div>`}
             ${briefState === "failed" && html`<div class="callout warn" role="alert">${briefError} <button class="textlink" onClick=${() => writeBrief({ ...item, brief: null })}>Try again</button></div>`}
             ${!item.can_brief && !brief && html`<div class="callout">No model is configured, so PIA shows what the source supplied. Choose a model provider (see Bring your own model in the README) to get full briefs.</div>`}
             <${SourceText} item=${item} open=${!brief} />

@@ -29,8 +29,9 @@ the owner, by seeding, or proposed by the system.
 ### Home
 [A] A personalised dashboard, not a feed of everything: about 5 to 15 featured items, plus clear access to every
 domain space.
-[P] Featured items are the top unread items by rank score from the recent window, with a per-domain cap so one
-domain cannot fill the page. The page also shows per-domain unread counts, upcoming opportunity deadlines and the
+[P] Today shows seven stories: the best unread items of the recent window (or of the gap, after two days away), one per
+story, at most two per domain and at most one paper or repository. A Surprise me button opens one good unread story
+from any domain. See `docs/superpowers/specs/2026-12-23-engaging-today-design.md`. The page also shows per-domain unread counts, upcoming opportunity deadlines and the
 agent's last activity.
 
 ### Domain spaces

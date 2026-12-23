@@ -12,7 +12,7 @@ from pia.intel.brief import load_brief, section_guide, write_brief
 from pia.intel.classify import TopicMatcher, classify_new, detect_kind, pick_domains
 from pia.intel.score import RANK_FLOOR, compute, rank_value, refresh_rank, rescore
 from pia.llm.client import LLMBadOutput, LLMUnavailable
-from pia.store import db, queries
+from pia.store import db, queries, today
 from tests.platform_helpers import NOW, ScriptedLLM, add_item, add_source, assess_everything, item, lexicon, make_db, topic_id
 
 MODEL = "test-model"
@@ -78,12 +78,12 @@ def test_topics_match_whole_phrases_and_short_acronyms_only_in_capitals():
 def test_a_swarm_of_identically_named_repositories_is_flagged_and_kept_off_home():
     conn = make_db()
     github = add_source(conn, "GitHub", "github", general=True, domains=("software",), url=None, trust=0.55)
-    clones = [add_item(conn, f"owner{n}/Free-LLM-App", source=github, url=f"https://github.com/owner{n}/Free-LLM-App", signals={"stars": 900}) for n in range(3)]
-    real = add_item(conn, "someone/a-real-llm-project", source=github, url="https://github.com/someone/a-real-llm-project", signals={"stars": 900})
+    clones = [add_item(conn, f"owner{n}/Free-LLM-App", source=github, url=f"https://github.com/owner{n}/Free-LLM-App", signals={"stars": 1900}) for n in range(3)]
+    real = add_item(conn, "someone/a-real-llm-project", source=github, url="https://github.com/someone/a-real-llm-project", signals={"stars": 1900})
     rescore(conn, NOW)
     assert all(json.loads(item(conn, c)["signals"])["clone_swarm"] == 3 and item(conn, c)["muted"] for c in clones)
     assert not item(conn, real)["muted"] and item(conn, real)["importance"] > 2 * item(conn, clones[0])["importance"]
-    assert [entry["id"] for entry in queries.featured(conn, NOW)] == [real]
+    assert [entry["id"] for entry in today.briefing(conn, NOW)] == [real]
     assert conn.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 4  # flagged, not deleted
 
 

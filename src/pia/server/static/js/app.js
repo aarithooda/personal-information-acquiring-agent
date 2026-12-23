@@ -5,8 +5,8 @@ import { Library, Search, Space, SpacesIndex, Topic } from "./feeds.js";
 import { ReaderSheet } from "./item.js";
 import { Opportunities } from "./opportunities.js";
 import { Interests, Settings, Sources } from "./manage.js";
-import { Empty, ErrorNote, Icon, IconButton, MarginNote, Meta, NotificationsDrawer, Palette, Row, RowActions, Shortcuts, Skeleton, Toasts, applyTheme, go, hueStyle, itemHref, loadSpaceTops, setReadingContext, toast, useItemActions, useItemSync, useLoad, useTriage } from "./ui.js";
-import { KIND_LABELS, buildRoute, composeBriefing, dueText, foldOpportunities, parseRoute, plural, priorityDomains, reasons, standfirst, timeAgo } from "./util.js";
+import { ChipGroup, Empty, ErrorNote, Icon, IconButton, MarginNote, Meta, NotificationsDrawer, Palette, Row, RowActions, Shortcuts, Skeleton, Toasts, applyTheme, go, hueStyle, itemHref, loadSpaceTops, setReadingContext, surpriseMe, toast, useItemActions, useItemSync, useLoad, useTriage } from "./ui.js";
+import { KIND_LABELS, buildRoute, awayText, briefingItems, coveredIds, dueText, foldOpportunities, parseRoute, plural, priorityDomains, reasons, spaceLead, standfirst, timeAgo } from "./util.js";
 
 // Old addresses that still work: the browser history keeps Back honest because these replace the address.
 const REDIRECTS = {
@@ -127,19 +127,27 @@ function SignIn({ onDone }) {
 
 const norm = (text) => (text || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
-function Masthead({ boot, briefing, loading, opps }) {
+function SurpriseButton({ skip, className = "btn" }) {
+  const [busy, setBusy] = useState(false);
+  return html`<button class=${className} disabled=${busy} title="Open one good story you have not seen (R)"
+    onClick=${() => { setBusy(true); surpriseMe(skip).finally(() => setBusy(false)); }}><${Icon} name="spark" size=${16} />Surprise me</button>`;
+}
+
+function Masthead({ boot, briefing, loading, opps, away, skip }) {
   const now = new Date();
   const hour = now.getHours();
   const parts = standfirst(boot.counts.new_today, briefing.length, opps);
   const run = boot.agent.last_run;
+  const stories = briefing.length === 1 ? "this story" : html`these <b>${briefing.length}</b>`;
   return html`<header class="masthead">
     <div>
-      <h1>${now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</h1>
-      <p class="standfirst">PIA read <b class="num">${parts.count}</b> ${parts.noun} since yesterday${loading ? "." : html` and chose <b>${parts.chosen}</b> for you.`}
+      <h1>${away ? "While you were away" : now.toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" })}</h1>
+      <p class="standfirst">${away && briefing.length ? html`${awayText(away)}${stories}.` : html`PIA read <b class="num">${parts.count}</b> ${parts.noun} since yesterday${loading ? "." : html` and chose <b>${parts.chosen}</b> for you.`}`}
         ${parts.link && html` <a class="textlink" href=${buildRoute([], { item: parts.link.id })}>${parts.link.label}</a> ${parts.link.tail}`}</p>
     </div>
     <div class="edition"><b>${hour < 12 ? "Morning" : hour < 17 ? "Afternoon" : "Evening"} edition</b>
-      ${run && run.finished_at && html`<span>Updated ${timeAgo(run.finished_at)}</span>`}</div>
+      ${run && run.finished_at && html`<span>Updated ${timeAgo(run.finished_at)}</span>`}
+      <${SurpriseButton} skip=${skip} /></div>
   </header>`;
 }
 
@@ -151,30 +159,40 @@ function OnboardingBanner({ boot, refreshBoot }) {
       <button class="btn small quiet" onClick=${() => api.dismissOnboarding().then(refreshBoot, (failure) => toast(failure.message, { error: true }))}>Not now</button></div></div>`;
 }
 
-function Briefing({ items, cursor, act, route, opps, onMarkRead }) {
+function AlsoCovered({ item, route }) {
+  if (!item.also || !item.also.length) return null;
+  return html`<p class="also">Also covered by ${item.also.map((other, index) => html`${index > 0 && (index === item.also.length - 1 ? " and " : ", ")}${
+    other.id ? html`<a href=${itemHref(route, other.id)} title=${other.title}>${other.source}</a>` : other.source}`)}.</p>`;
+}
+
+// The opening story runs across the page; the rest sit two abreast beneath it.
+function Story({ item, index, cursor, act, route, opp }) {
+  const days = opp && opp.days_left;
+  const text = item.summary || item.opening;
+  return html`<li class=${"entry" + (index === 0 ? " lead" : "") + (item.read ? " read" : "") + (cursor === index ? " cursor" : "")} data-id=${item.id} style=${hueStyle(item.hue)}>
+    <div class="body">
+      <div class="where"><span class="ord" aria-hidden="true">${index + 1}</span><span class="swatch"></span><b>${item.domain_short || "PIA"}</b>
+        <${Meta} item=${item} showSpace=${false} extra=${opp && days !== null && days >= 0 ? html`<span class=${"due" + (days <= 2 ? " hot" : "")}>${dueText(days)}</span>` : null} /></div>
+      <h2><a href=${itemHref(route, item.id)}>${item.title}</a></h2>
+      ${text && html`<p class="sum">${text}</p>`}
+      <${AlsoCovered} item=${item} route=${route} />
+    </div>
+    <div class="foot"><${MarginNote} reasons=${reasons(item, opp)} /><${RowActions} item=${item} act=${act} /></div>
+  </li>`;
+}
+
+function Briefing({ items, cursor, act, route, opps, onMarkRead, skip }) {
   const read = items.filter((item) => item.read).length;
+  const done = read === items.length;
   return html`<div>
-    <ol class="briefing" aria-label="Today's briefing, in order of priority">
-      ${items.map((item, index) => {
-        const opp = item.kind === "opportunity" ? opps.get(item.id) : null;
-        const days = opp && opp.days_left;
-        return html`<li class=${"entry" + (index === 0 ? " lead" : "") + (item.read ? " read" : "") + (cursor === index ? " cursor" : "")} key=${item.id} data-id=${item.id}>
-          <span class="ord" aria-hidden="true">${index + 1}</span>
-          <div class="body">
-            <${Meta} item=${item} extra=${opp && days >= 0 ? html`<span class=${"due" + (days <= 2 ? " hot" : "")}>${dueText(days)}</span>` : null} />
-            <h2><a href=${itemHref(route, item.id)}>${item.title}</a></h2>
-            ${item.summary && html`<p class="sum">${item.summary}</p>`}
-            <${RowActions} item=${item} act=${act} />
-          </div>
-          <${MarginNote} reasons=${reasons(item, opp)} />
-        </li>`;
-      })}
+    <ol class="briefing" aria-label="Today's stories">
+      ${items.map((item, index) => html`<${Story} key=${item.id} item=${item} index=${index} cursor=${cursor} act=${act} route=${route} opp=${item.kind === "opportunity" ? opps.get(item.id) : null} />`)}
     </ol>
-    <div class="briefing-end"><div>
+    <div class=${"briefing-end" + (done ? " done" : "")}>
       <span class="progress" role="img" aria-label=${`${read} of ${items.length} read`}>${items.map((item) => html`<i class=${item.read ? "on" : ""}></i>`)}</span>
-      <span>${read === items.length ? "You have read today's briefing." : `${read} of ${items.length} read`}</span>
-      ${read < items.length && html`<button class="textlink" onClick=${onMarkRead}>Mark briefing read</button>`}
-    </div></div>
+      <span>${done ? "You're all caught up. Still have time?" : `${read} of ${items.length} read`}</span>
+      ${done ? html`<${SurpriseButton} skip=${skip} className="btn small" />` : html`<button class="textlink" onClick=${onMarkRead}>Mark all read</button>`}
+    </div>
   </div>`;
 }
 
@@ -189,7 +207,7 @@ function DeadlineScale({ opps, route }) {
     <div class="scale" role="list">
       ${days.map((day, index) => html`<div role="listitem" class=${"day" + (index === 0 ? " today" : "") + ([0, 6].includes(day.getDay()) ? " weekend" : "")}>
         <span class="d">${index === 0 ? "Today" : day.toLocaleDateString("en-GB", { weekday: "short", day: "numeric" })}</span>
-        ${(byDay[index] || []).slice(0, 3).map((o) => html`<a class=${"dl" + (index <= 2 ? " hot" : "")} href=${itemHref(route, o.item_id)} title=${`${o.programme || o.title}, ${o.organisation || o.source_name}`}>${o.programme || o.title}</a>`)}
+        ${(byDay[index] || []).slice(0, 3).map((o) => html`<a class=${"dl" + (index <= 2 ? " hot" : "")} href=${itemHref(route, o.item_id)} title=${`${o.programme || o.title}, ${o.organisation || o.source_name}`}><span>${o.programme || o.title}</span></a>`)}
         ${(byDay[index] || []).length > 3 && html`<span>+${byDay[index].length - 3} more</span>`}
       </div>`)}
     </div>
@@ -198,17 +216,18 @@ function DeadlineScale({ opps, route }) {
   </div>`;
 }
 
-function LeadingInSpaces({ boot, tops, shownIds, route }) {
-  const spaces = [...boot.domains].filter((domain) => domain.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 7);
+function LeadingInSpaces({ boot, tops, shownIds, route, wide }) {
+  const spaces = [...boot.domains].filter((domain) => domain.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 8);
   const headlines = new Set();
   const lines = spaces.map((domain) => {
-    const top = (tops[domain.slug] || []).find((item) => !item.spam && !shownIds.has(item.id) && !(item.kind === "repo" && !((item.signals && item.signals.stars) >= 1000)) && !headlines.has(norm(item.title).slice(0, 24)));
+    const top = spaceLead(tops[domain.slug], (item) => item.read || item.dismissed || shownIds.has(item.id) || headlines.has(norm(item.title).slice(0, 24)));
     if (top) headlines.add(norm(top.title).slice(0, 24));
     return { domain, top };
-  });
+  }).filter((line) => line.top);
+  if (!lines.length) return null;
   return html`<section class="section" aria-labelledby="sp-h">
     <div class="section-head"><h2 id="sp-h">Leading in your spaces</h2><span class="grow"></span><a href="#/spaces">All spaces</a></div>
-    <div class="spaces-index one">${lines.map(({ domain, top }) => html`<div class="space-line" style=${hueStyle(domain.hue)}><span class="swatch"></span><a href=${buildRoute(["space", domain.slug])}><b>${domain.short}</b></a>
+    <div class=${"spaces-index" + (wide ? "" : " one")}>${lines.map(({ domain, top }) => html`<div class="space-line" style=${hueStyle(domain.hue)}><span class="swatch"></span><a href=${buildRoute(["space", domain.slug])}><b>${domain.short}</b></a>
       ${top && html`<a class="top" href=${itemHref(route, top.id)}>${top.title}</a>`}</div>`)}</div>
   </section>`;
 }
@@ -216,19 +235,29 @@ function LeadingInSpaces({ boot, tops, shownIds, route }) {
 function SavedForLater({ saved, act, route }) {
   return html`<section class="section" aria-labelledby="sv-h">
     <div class="section-head"><h2 id="sv-h">Saved for later</h2><span class="grow"></span><a href="#/library">Library</a></div>
-    ${saved === null ? html`<${Skeleton} rows=${1} />` : saved.length === 0
-      ? html`<p class="feed-note">Nothing saved yet. Press <kbd>S</kbd> on any item, or use the bookmark, and it waits here and in your Library.</p>`
-      : html`<ul class="feed">${saved.slice(0, 4).map((item) => html`<li class="line compact" key=${item.id}><div class="t"><a href=${itemHref(route, item.id)}>${item.title}</a><small>${KIND_LABELS[item.kind]}  ·  ${item.source}</small></div><${RowActions} item=${item} act=${act} /></li>`)}</ul>`}
+    <ul class="feed">${saved.slice(0, 4).map((item) => html`<li class="line compact" key=${item.id}><div class="t"><a href=${itemHref(route, item.id)}>${item.title}</a><small>${KIND_LABELS[item.kind]}  ·  ${item.source}</small></div><${RowActions} item=${item} act=${act} /></li>`)}</ul>
   </section>`;
 }
 
 function Today({ boot, refreshBoot, route, opportunities }) {
-  const home = useLoad(() => api.home(), [boot.agent.last_run && boot.agent.last_run.finished_at]);
-  const more = useLoad(() => api.items({ view: "important", state: "unread", limit: 8, offset: 0 }), []);
+  // A visit is the owner looking, so a background tab that refreshes itself does not count as one.
+  const loadedAt = useRef(0);
+  const loadHome = () => {
+    loadedAt.current = Date.now();
+    return (document.visibilityState === "visible" ? api.visit().catch(() => null) : Promise.resolve()).then(() => api.home());
+  };
+  const home = useLoad(loadHome, [boot.agent.last_run && boot.agent.last_run.finished_at]);
+  const [moreKind, setMoreKind] = useState("stories");
+  const more = useLoad(() => api.items({ view: "important", state: "unread", kind: moreKind, limit: 12, offset: 0 }), [moreKind]);
   const savedList = useLoad(() => api.items({ state: "saved", limit: 4 }), []);
-  const spaces = [...boot.domains].filter((domain) => domain.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 7);
+  const spaces = [...boot.domains].filter((domain) => domain.weight > 0).sort((a, b) => b.weight - a.weight).slice(0, 8);
   const tops = useLoad(() => loadSpaceTops(spaces.map((domain) => domain.slug)), [spaces.map((domain) => domain.slug).join()]);
   const [extra, setExtra] = useState({ items: [], hasMore: null, busy: false });
+  useEffect(() => {  // a tab left open since this morning catches up when the owner comes back to it
+    const onVisible = () => document.visibilityState === "visible" && Date.now() - loadedAt.current > 6 * 3600 * 1000 && home.reload();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [home.reload]);
 
   const patchItems = useCallback((id, change) => {
     const apply = (list) => list.map((item) => (item.id === id ? { ...item, ...change } : item));
@@ -242,8 +271,11 @@ function Today({ boot, refreshBoot, route, opportunities }) {
   const baseAct = useItemActions(patchItems, refreshBoot);
   const act = useCallback(async (item, change) => { await baseAct(item, change); if ("saved" in change) savedList.reload(); }, [baseAct, savedList.reload]);
 
-  const briefing = home.data ? composeBriefing(home.data.featured) : [];
-  const briefIds = new Set(briefing.map((item) => item.id));
+  const briefing = home.data ? briefingItems(home.data.featured) : [];
+  const briefIds = coveredIds(briefing, home.data ? home.data.repeats : []);
+  const skip = [...briefIds];
+  const away = home.data && home.data.away;
+  const saved = savedList.data ? savedList.data.items.filter((item) => item.saved && !item.dismissed) : [];
   const opps = opportunities ? foldOpportunities(opportunities.opportunities) : [];
   const oppById = new Map(opps.map((o) => [o.item_id, o]));
   const moreItems = [...(more.data ? more.data.items : []), ...extra.items].filter((item) => !briefIds.has(item.id) && !item.dismissed && !item.spam);
@@ -251,7 +283,7 @@ function Today({ boot, refreshBoot, route, opportunities }) {
   const offset = (more.data ? more.data.items.length : 0) + extra.items.length;
   const showMore = () => {
     setExtra((current) => ({ ...current, busy: true }));
-    api.items({ view: "important", state: "unread", limit: 8, offset }).then(
+    api.items({ view: "important", state: "unread", kind: moreKind, limit: 12, offset }).then(
       (page) => setExtra((current) => ({ items: [...current.items, ...page.items], hasMore: page.has_more, busy: false })),
       (failure) => { setExtra((current) => ({ ...current, busy: false })); toast(failure.message, { error: true }); },
     );
@@ -259,6 +291,16 @@ function Today({ boot, refreshBoot, route, opportunities }) {
   const href = (item) => itemHref(route, item.id);
   const [cursor] = useTriage(briefing, act, href);
   useEffect(() => { setReadingContext(briefing.map((item) => item.id).concat(moreItems.map((item) => item.id)), "Today"); });
+
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== "r" || document.body.dataset.overlay || event.metaKey || event.ctrlKey || event.altKey || /INPUT|TEXTAREA|SELECT/.test(event.target.tagName)) return;
+      event.preventDefault();
+      surpriseMe(skip);
+    };
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
+  }, [skip.join()]);
 
   const markBriefingRead = () => {
     const unread = briefing.filter((item) => !item.read);
@@ -269,27 +311,29 @@ function Today({ boot, refreshBoot, route, opportunities }) {
   const dated = opps.filter((o) => o.days_left !== null && o.days_left >= 0 && o.days_left < 14).length;
 
   return html`<div class="page">
-    <${Masthead} boot=${boot} briefing=${briefing} loading=${home.loading && !home.data} opps=${opps} />
+    <${Masthead} boot=${boot} briefing=${briefing} loading=${home.loading && !home.data} opps=${opps} away=${away} skip=${skip} />
     <${OnboardingBanner} boot=${boot} refreshBoot=${refreshBoot} />
     ${home.loading && !home.data && html`<${Skeleton} rows=${4} />`}
     ${home.error && html`<div class="pad-top"><${ErrorNote} message=${home.error} retry=${home.reload} /></div>`}
-    ${home.data && briefing.length > 0 && html`<${Briefing} items=${briefing} cursor=${cursor} act=${act} route=${route} opps=${oppById} onMarkRead=${markBriefingRead} />`}
+    ${home.data && briefing.length > 0 && html`<${Briefing} items=${briefing} cursor=${cursor} act=${act} route=${route} opps=${oppById} onMarkRead=${markBriefingRead} skip=${skip} />`}
     ${home.data && briefing.length === 0 && (nothingYet
       ? html`<${Empty} title="PIA is gathering its first items" action=${html`<a class="btn" href="#/sources">Check sources</a>`}>Nothing has been acquired yet. Sources shows what PIA is watching.<//>`
-      : html`<${Empty} title="You have read today's briefing" action=${html`<a class="btn" href="#/spaces">Explore your spaces</a>`}>Nothing new has cleared the bar since this morning. PIA checks again on its next cycle.<//>`)}
+      : html`<${Empty} title="You're all caught up" action=${html`<${SurpriseButton} skip=${skip} /> <a class="btn quiet" href="#/spaces">Explore your spaces</a>`}>Nothing new has cleared the bar since this morning. PIA checks again on its next cycle.<//>`)}
 
     <section class="section strip" aria-labelledby="dl-h">
       <div class="section-head"><h2 id="dl-h">Next two weeks</h2><span class="aside">${plural(dated, "open deadline")}</span><span class="grow"></span><a href="#/opportunities">All opportunities</a></div>
       <${DeadlineScale} opps=${opps} route=${route} />
     </section>
 
-    <div class="two-col">
-      <${LeadingInSpaces} boot=${boot} tops=${tops.data || {}} shownIds=${briefIds} route=${route} />
-      <${SavedForLater} saved=${savedList.data ? savedList.data.items.filter((item) => item.saved && !item.dismissed) : savedList.error ? [] : null} act=${act} route=${route} />
+    <div class=${saved.length ? "two-col" : ""}>
+      <${LeadingInSpaces} boot=${boot} tops=${tops.data || {}} shownIds=${briefIds} route=${route} wide=${!saved.length} />
+      ${saved.length > 0 && html`<${SavedForLater} saved=${saved} act=${act} route=${route} />`}
     </div>
 
     <section class="section" aria-labelledby="mf-h">
-      <div class="section-head"><h2 id="mf-h">More for you</h2><span class="aside">Ranked across every space</span></div>
+      <div class="section-head"><h2 id="mf-h">More for you</h2><span class="grow"></span>
+        <${ChipGroup} label="What to show" value=${moreKind} options=${[{ value: "stories", label: "Stories" }, { value: "paper", label: "Papers" }]}
+          onChange=${(value) => { if (value === moreKind) return; setExtra({ items: [], hasMore: null, busy: false }); more.patch(null); setMoreKind(value); }} /></div>
       ${more.loading && !more.data && html`<${Skeleton} rows=${3} />`}
       ${more.error && html`<${ErrorNote} message=${more.error} retry=${more.reload} />`}
       <ul class="feed">${moreItems.map((item) => html`<${Row} key=${item.id} item=${item} href=${href(item)} act=${act} showSpace=${true} opp=${oppById.get(item.id)} />`)}</ul>
@@ -365,7 +409,7 @@ function App() {
   else page = html`<div class="page"><${Empty} title="Page not found">The link may be out of date. <a class="textlink" href="#/">Go to Today</a>.<//></div>`;
 
   const dueSoon = opportunities ? foldOpportunities(opportunities.opportunities).filter((o) => o.days_left !== null && o.days_left >= 0 && o.days_left <= 3).length : 0;
-  const closeItem = () => go(route.path, { ...route.query, item: undefined });
+  const closeItem = () => go(route.path, { ...route.query, item: undefined, surprise: undefined });
   return html`<div class="shell">
     <${Rail} boot=${boot} route=${route} dueSoon=${dueSoon} />
     <main class="main" id="main">

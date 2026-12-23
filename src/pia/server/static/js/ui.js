@@ -35,6 +35,7 @@ const PATHS = {
   announcement: "M4 10v4h3l6 4V6L7 10zM16.5 9a4 4 0 0 1 0 6",
   keyboard: "M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10",
   back: "M15 5l-7 7 7 7",
+  spark: "M12 3l2.2 6.3L20.5 12l-6.3 2.7L12 21l-2.2-6.3L3.5 12l6.3-2.7zM19 3v4M17 5h4",
   refresh: "M20 11a8 8 0 1 0-2.3 6M20 5v6h-6",
   eyeoff: "M3 3l18 18M10.6 6.2A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a16 16 0 0 1-3 3.6M6.3 7.6A16 16 0 0 0 2.5 12S6 18 12 18c1.3 0 2.5-.3 3.6-.7",
 };
@@ -93,11 +94,22 @@ export function loadSpaceTops(slugs) {
   return Promise.all(slugs.map((slug) => {
     const cached = spaceTops.get(slug);
     if (!cached || Date.now() - cached.at > 60000) {
-      const promise = api.items({ domain: slug, view: "important", state: "unread", limit: 3 }).then((page) => page.items, () => { spaceTops.delete(slug); return []; });
+      const promise = api.items({ domain: slug, view: "important", state: "unread", limit: 12 }).then((page) => page.items, () => { spaceTops.delete(slug); return []; });
       spaceTops.set(slug, { at: Date.now(), promise });
     }
     return spaceTops.get(slug).promise.then((items) => [slug, items]);
   })).then((pairs) => Object.fromEntries(pairs));
+}
+
+// One good story from any space. Remembers what it offered, so pressing again always brings something new.
+const offered = [];
+export function surpriseMe(alsoSkip = []) {
+  return api.surprise([...new Set([...alsoSkip, ...offered.slice(-100)])]).then(({ item }) => {
+    if (!item) { toast("No unread stories left to surprise you with. New ones arrive with the next cycle."); return; }
+    offered.push(item.id);
+    setReadingContext([]);
+    go([], { item: item.id, surprise: 1 });
+  }, (failure) => toast(failure.message, { error: true }));
 }
 
 // ---------- loading ----------
@@ -537,7 +549,7 @@ export function NotificationsDrawer({ onClose, refreshBoot }) {
 export const SHORTCUTS = [
   ["/  or  Ctrl K", "Search and go"], ["G then T, S, O, L, I", "Today, Spaces, Opportunities, Library, Interests"], ["J  /  K", "Next and previous item (also inside the reader)"],
   ["O  or  Enter", "Open the selected item"], ["S", "Save or unsave"], ["E", "Mark read or unread"], ["X", "Dismiss"], ["V", "Open the original in a new tab"],
-  ["F", "Focus mode in the reader"], ["Esc", "Close the reader, drawer or search"], ["?", "Show these shortcuts"],
+  ["R", "Surprise me: a good story from any space (Today)"], ["F", "Focus mode in the reader"], ["Esc", "Close the reader, drawer or search"], ["?", "Show these shortcuts"],
 ];
 
 export function ShortcutTable() {

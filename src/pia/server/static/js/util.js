@@ -160,28 +160,31 @@ export function reasons(item, opportunity) {  // eslint-disable-line no-unused-v
   else if (signals.stars) out.push(`${group(signals.stars)} stars on GitHub.`);
   else if (signals.upvotes >= 30) out.push(`${signals.upvotes} upvotes on Hugging Face Papers.`);
   // Each clause must be literally true: "refers to" needs a stored citation, "assessed" needs a model's judgement.
-  if (item.resurfaced && out.length < 2) out.push(item.cited ? "A newer item refers to this." : "Related items have appeared since.");
+  if (item.cited && item.resurfaced && out.length < 2) out.push("A newer item refers to this.");
   if (item.assessed && item.importance >= 0.68 && out.length < 2) out.push("Assessed as significant in its field.");
+  if (!out.length && item.resurfaced) out.push("Related items have appeared since.");  // true of most items, so only when there is nothing better to say
   if (!out.length) out.push(`Ranks near the top of ${item.domain_short || "its space"}.`);
   return out.slice(0, 2);
 }
 
-// The daily briefing: a presentation rule over /api/home `featured` (already ranked, capped per space, one per story).
-export function composeBriefing(featured) {
-  const out = [];
-  let repos = 0;
-  for (const item of featured || []) {
-    if (!item || item.spam || item.dismissed) continue;
-    if (item.kind === "repo") {
-      if (repos >= 1 || !((item.signals && item.signals.stars) >= 1000)) continue;
-      repos += 1;
-    }
-    out.push(item);
-    if (out.length === 6) break;
-  }
-  const lead = out.findIndex((item) => item.kind !== "repo" && item.kind !== "post");
-  if (lead > 0) out.unshift(out.splice(lead, 1)[0]);
-  return out;
+// Today's list arrives already chosen and in order (pia.store.today); only what the owner just dismissed is dropped here.
+export function briefingItems(featured) {
+  return (featured || []).filter((item) => item && !item.dismissed);
+}
+
+// Everything Today's stories already cover, so the sections below do not repeat them.
+export function coveredIds(briefing, repeats = []) {
+  return new Set([...briefing.flatMap((item) => [item.id, ...(item.also || []).map((other) => other.id)]).filter((id) => id !== null), ...repeats]);
+}
+
+// The best headline to stand for a space: a story if there is one, otherwise the top paper.
+export function spaceLead(items, skip) {
+  const usable = (items || []).filter((item) => !item.spam && !skip(item) && !(item.kind === "repo" && !((item.signals && item.signals.stars) >= 1000)));
+  return usable.find((item) => !["paper", "repo", "opportunity"].includes(item.kind)) || usable[0] || null;
+}
+
+export function awayText(away) {
+  return away ? `You were last here ${plural(away.days, "day")} ago. Out of ${plural(away.missed, "new item")}, start with ` : "";
 }
 
 // Two postings are the same opportunity when their names start alike and they share a deadline.

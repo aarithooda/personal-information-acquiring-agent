@@ -1,7 +1,7 @@
-"""Read models: the queries behind Home, the feeds, search, item detail and the profile.
+"""Read models: the queries behind the feeds, search, item detail and the profile.
 
-Kept apart from the HTTP layer so the worker (which pre-writes briefs for Home) and the tests can use the same
-selection logic the app shows.
+Kept apart from the HTTP layer so the tests can use the same logic the app shows. What Today picks is in
+`pia.store.today`.
 """
 
 import json
@@ -16,9 +16,6 @@ FEED_COLUMNS = """i.id, i.title, i.url, i.source_name, i.kind, i.summary, i.publ
                   i.context_boost, i.muted, d.slug AS domain_slug, d.short AS domain_short, d.hue AS domain_hue,
                   (i.content IS NOT NULL AND i.content != '') AS has_text,
                   EXISTS (SELECT 1 FROM relations r WHERE r.other_id = i.id AND r.kind = 'references') AS cited"""
-HOME_WINDOW_DAYS = 10
-HOME_MAX = 12
-HOME_PER_DOMAIN = 3
 SORTS = {"latest": "i.sort_at DESC, i.id DESC", "important": "i.rank DESC, i.id DESC"}
 
 
@@ -93,7 +90,9 @@ def list_items(
     where.append(state_sql)
     if state == "saved" and view == "latest":
         order = "i.saved_at DESC"
-    if kind:
+    if kind == "stories":  # everything except research papers and code
+        where.append("i.kind NOT IN ('paper', 'repo')")
+    elif kind:
         where.append("i.kind = ?")
         params.append(kind)
     if source:
@@ -106,29 +105,6 @@ def list_items(
     total = conn.execute(f"SELECT COUNT(*) {sql}", params).fetchone()[0]
     rows = conn.execute(f"SELECT {FEED_COLUMNS} {sql} ORDER BY {order} LIMIT ? OFFSET ?", (*params, limit, offset)).fetchall()
     return {"items": _attach_topics(conn, rows), "total": total, "has_more": offset + len(rows) < total}
-
-
-def featured(conn: sqlite3.Connection, now: datetime, *, limit: int = HOME_MAX) -> list[dict]:
-    """Home's featured items: the best unread, recent, unmuted items, with a per-space cap so that one busy space
-    cannot fill the page, and one item per story. Spaces the owner hid (weight 0) are left out."""
-    today = now.date().isoformat()
-    rows = conn.execute(
-        f"""SELECT {FEED_COLUMNS} FROM items i LEFT JOIN domains d ON d.id = i.domain_id
-            LEFT JOIN opportunities o ON o.item_id = i.id
-            WHERE i.read_at IS NULL AND i.dismissed_at IS NULL AND i.muted = 0 AND COALESCE(d.weight, 1) > 0
-              AND (i.sort_at >= ? OR i.context_boost > 0.02) AND (o.deadline IS NULL OR o.deadline >= ?)
-            ORDER BY i.rank DESC LIMIT 120""", (days_ago(now, HOME_WINDOW_DAYS), today)).fetchall()
-    chosen, per_domain, seen_stories = [], {}, set()
-    for row in rows:
-        if row["id"] in seen_stories or per_domain.get(row["domain_slug"], 0) >= HOME_PER_DOMAIN:
-            continue
-        chosen.append(row)
-        per_domain[row["domain_slug"]] = per_domain.get(row["domain_slug"], 0) + 1
-        for relation in conn.execute("SELECT item_id, other_id FROM relations WHERE kind = 'same_story' AND (item_id = ? OR other_id = ?)", (row["id"], row["id"])):
-            seen_stories.update((relation["item_id"], relation["other_id"]))
-        if len(chosen) >= limit:
-            break
-    return _attach_topics(conn, chosen)
 
 
 def domain_overview(conn: sqlite3.Connection, now: datetime) -> list[dict]:

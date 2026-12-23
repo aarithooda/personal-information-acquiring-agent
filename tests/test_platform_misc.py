@@ -447,6 +447,7 @@ assert.deepEqual(u.reasons({ topics: [{ name: "AI agents", level: 3 }, { name: "
   ["Your priority: AI agents and Large language models.", "1,487 stars on GitHub."]);
 assert.deepEqual(u.reasons({ topics: [{ name: "Linear algebra", level: 2 }], signals: { points: 817, comments: 691 } }),
   ["You follow Linear algebra.", "817 points and 691 comments on Hacker News."]);
+assert.deepEqual(u.reasons({ topics: [{ name: "Linear algebra", level: 2 }], signals: {}, resurfaced: true }), ["You follow Linear algebra."]);
 assert.deepEqual(u.reasons({ topics: [], signals: { points: 120 }, resurfaced: true, cited: true, assessed: true, importance: 0.9 }), ["A newer item refers to this.", "Assessed as significant in its field."]);
 assert.deepEqual(u.reasons({ topics: [], signals: {}, resurfaced: true, cited: false }), ["Related items have appeared since."]);  // related is not a citation
 assert.deepEqual(u.reasons({ topics: [], signals: {}, assessed: false, importance: 0.9, domain_short: "AI" }), ["Ranks near the top of AI."]);  // no model read it, so nothing was assessed
@@ -454,15 +455,18 @@ assert.deepEqual(u.reasons({ topics: [], signals: { upvotes: 66 }, assessed: tru
 assert.deepEqual(u.reasons({ topics: [], signals: {}, importance: 0.1, domain_short: "Maths" }), ["Ranks near the top of Maths."]);
 assert.equal(u.reasons({ topics: [{ name: "A", level: 3 }], signals: { stars: 5 }, resurfaced: true, importance: 1 }).length, 2);
 
-// The briefing: no clones or dismissed items, thin repositories dropped, one repository, a story leads, six at most.
+// Today's list is chosen by the server; the page drops what was just dismissed and does not repeat covered stories below.
 const story = (id, kind, extra = {}) => ({ id, kind, title: "t" + id, signals: {}, ...extra });
-const featured = [story(1, "repo", { signals: { stars: 1487 } }), story(2, "repo", { signals: { stars: 12 } }), story(3, "paper"), story(4, "paper", { spam: true }),
-  story(5, "repo", { signals: { stars: 9000 } }), story(6, "news", { dismissed: true }), story(7, "post"), story(8, "news"), story(9, "article"), story(10, "paper"), story(11, "news"), story(12, "news")];
-const briefing = u.composeBriefing(featured);
-assert.deepEqual(briefing.map((x) => x.id), [3, 1, 7, 8, 9, 10]);  // repo 2 (12 stars) and 5 (second repo) dropped, clone and dismissed dropped, paper 3 leads
-assert.equal(u.composeBriefing([story(1, "repo", { signals: { stars: 2000 } }), story(2, "post")]).length, 2);  // nothing else could lead: order is kept
-assert.deepEqual(u.composeBriefing([]), []);
-assert.equal(u.composeBriefing(featured.concat(featured)).length, 6);
+assert.deepEqual(u.briefingItems([story(1, "news"), story(2, "news", { dismissed: true }), story(3, "paper")]).map((x) => x.id), [1, 3]);
+assert.deepEqual(u.briefingItems(undefined), []);
+assert.deepEqual([...u.coveredIds([story(1, "news", { also: [{ id: 5 }, { id: null }] }), story(2, "news")], [9])], [1, 5, 2, 9]);
+// A space is represented by a story when it has one, by its top paper otherwise.
+assert.equal(u.spaceLead([story(1, "paper"), story(2, "article")], () => false).id, 2);
+assert.equal(u.spaceLead([story(1, "paper"), story(2, "article")], (x) => x.id === 2).id, 1);
+assert.equal(u.spaceLead([story(1, "repo", { signals: { stars: 12 } }), story(2, "news", { spam: true })], () => false), null);
+assert.equal(u.spaceLead(undefined, () => false), null);
+assert.equal(u.awayText({ days: 4, missed: 1312 }), "You were last here 4 days ago. Out of 1,312 new items, start with ");
+assert.equal(u.awayText(null), "");
 
 // Duplicates: the same posting from two mails folds into one, keeping the first and counting the rest.
 const vault = { item_id: 1, programme: "Venture Vault - Startup Idea Pitch Competition", deadline: "2026-11-18" };

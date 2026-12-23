@@ -32,7 +32,7 @@ from pia.llm.registry import provider_label
 from pia.llm.client import LLMError
 from pia.notify import engine as notify
 from pia.server import auth
-from pia.store import db, queries
+from pia.store import db, queries, today
 from pia.worker import Services, Worker, run_cycle
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -241,8 +241,21 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
         with database() as conn:
             moment = now()
             deadlines = [o for o in queries.opportunities(conn, moment.date(), show="open", limit=60) if o["deadline"]][:6]
-            return {"featured": queries.featured(conn, moment), "deadlines": deadlines,
+            return {**today.home(conn, moment), "deadlines": deadlines,
                     "tracked": len(queries.opportunities(conn, moment.date(), show="tracked"))}
+
+    @app.post("/api/visit")
+    def visit():
+        """The owner is looking at Today. Kept apart from GET /api/home so that merely fetching data changes nothing."""
+        with database() as conn:
+            today.record_visit(conn, now())
+            return {"away": today.away(conn, now())}
+
+    @app.get("/api/surprise")
+    def surprise(skip: str = ""):
+        with database() as conn:
+            skipped = {int(part) for part in skip.split(",")[:500] if part.isdigit()}
+            return {"item": today.surprise(conn, now(), exclude=skipped)}
 
     @app.get("/api/items")
     def items(domain: str | None = None, view: str = "latest", state: str = "active", kind: str | None = None, topic: int | None = None,
