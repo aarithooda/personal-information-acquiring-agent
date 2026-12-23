@@ -113,7 +113,8 @@ class OpenAICompatAdapter:
         headers = {"Authorization": f"Bearer {self._api_key}"} if self._api_key else {}
         used: int | None = 0
         try:
-            response = request_with_retry(self._http, "POST", self._url, json=body, headers=headers, retries=4, max_wait=60, sleep=self._sleep)
+            response = request_with_retry(self._http, "POST", self._url, json=body, headers=headers, retries=4, max_wait=60, give_up_after=120,
+                                          sleep=self._sleep)
         except SourceError as exc:
             raise self._map_error(exc, spec) from exc
         else:

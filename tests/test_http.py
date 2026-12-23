@@ -124,3 +124,16 @@ def test_a_refused_request_keeps_the_start_of_the_response_body_on_the_error():
     with pytest.raises(SourceError) as excinfo:
         request_with_retry(client, "POST", "https://example.org/x", sleep=lambda s: None)
     assert excinfo.value.status == 400 and len(excinfo.value.body) == 2000 and "xxx" not in str(excinfo.value)
+
+
+def test_gives_up_at_once_when_the_server_asks_for_a_very_long_wait():
+    script = Script(httpx.Response(429, headers={"Retry-After": "1800"}))
+    with pytest.raises(SourceError, match="wait of 1800s") as caught:
+        request_with_retry(make_client(script), "POST", "https://x.test", give_up_after=120, sleep=script.sleep)
+    assert caught.value.status == 429 and script.calls == 1 and script.sleeps == []
+
+
+def test_a_wait_within_the_limit_is_still_honoured():
+    script = Script(httpx.Response(429, headers={"Retry-After": "45"}), httpx.Response(200, text="ok"))
+    assert request_with_retry(make_client(script), "POST", "https://x.test", max_wait=60, give_up_after=120, sleep=script.sleep).text == "ok"
+    assert script.sleeps == [45]

@@ -45,10 +45,14 @@ def request_with_retry(
     *,
     retries: int = 3,
     max_wait: float = 30,
+    give_up_after: float | None = None,
     sleep: Callable[[float], None] = time.sleep,
     **request_kwargs,  # params / json / headers, passed straight to httpx
 ) -> httpx.Response:
     """Send a request, retrying only failures that can plausibly succeed later.
+
+    `give_up_after`: if the server asks for a longer wait than this many seconds (a spent daily quota, say), fail at
+    once instead of retrying early: every early retry is certain to be refused.
 
     Error messages contain the URL and status only, never headers, so an API key in an
     Authorization header cannot leak into logs or tracebacks.
@@ -70,6 +74,10 @@ def request_with_retry(
             retryable = response.status_code == 429 or response.status_code >= 500
             if not retryable:
                 raise SourceError(f"{url}: {last_problem}", status=response.status_code, body=response.text[:2000])
+
+            asked = response.headers.get("Retry-After", "")
+            if give_up_after is not None and asked.isdigit() and float(asked) > give_up_after:
+                raise SourceError(f"{url}: {last_problem} (the server asked for a wait of {asked}s)", status=last_status)
 
         if attempt < retries:
             delay = _retry_delay(response, attempt, max_wait)
