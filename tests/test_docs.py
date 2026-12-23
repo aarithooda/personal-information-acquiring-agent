@@ -103,11 +103,13 @@ def test_secret_files_are_git_ignored_and_the_example_holds_no_key():
             assert line.split("=", 1)[1].strip() == "", f"the example env file must not contain a value: {line.split('=')[0]}"
 
 
-def test_the_documents_describe_groq_only_operation():
+def test_the_documents_describe_provider_neutral_operation():
     text = readme_text()
-    assert "Groq is the only external model provider" in text and "dormant" in text and "[providers]" in text
+    assert "Bring your own model" in text and "not verified by the maintainer" in text and "dormant" in text and "[providers]" in text
+    assert "config/models.example.toml" in text and "PIA_FAKE_MODELS" in text
     architecture = (PLATFORM_DOCS / "ARCHITECTURE.md").read_text(encoding="utf-8")
-    assert "Groq only" in architecture and "dormant" in architecture
+    assert "Model providers are configuration" in architecture and "dormant" in architecture
+    assert "Groq is the only external model provider" not in text + architecture
 
 
 def test_the_project_is_named_consistently():

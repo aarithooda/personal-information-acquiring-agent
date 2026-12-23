@@ -302,7 +302,7 @@ export function ReaderSheet({ id, close, refreshBoot, route }) {
             ${brief && brief.why && html`<div class="why-block"><small>Why it matters</small>${brief.why}</div>`}
             <${Brief} item=${item} brief=${brief} writing=${briefState === "writing"} />
             ${briefState === "failed" && html`<div class="callout warn" role="alert">${briefError} <button class="textlink" onClick=${() => writeBrief({ ...item, brief: null })}>Try again</button></div>`}
-            ${!item.can_brief && !brief && html`<div class="callout">No model is configured, so PIA shows what the source supplied. Add a Groq key to get full briefs.</div>`}
+            ${!item.can_brief && !brief && html`<div class="callout">No model is configured, so PIA shows what the source supplied. Choose a model provider (see Bring your own model in the README) to get full briefs.</div>`}
             <${SourceText} item=${item} open=${!brief} />
             ${reader && reader.status === "ok" && html`<details class="disclose"><summary>${reader.mode === "full" ? "Full text" : "Excerpt from the page"}${reader.source ? ` (${hostOf(reader.source)})` : ""}</summary>
               <div class="source-text">${reader.paragraphs.map((paragraph) => html`<p>${paragraph}</p>`)}</div>

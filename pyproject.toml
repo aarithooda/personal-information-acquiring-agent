@@ -17,6 +17,7 @@ dependencies = [
 
 [project.optional-dependencies]
 web = ["fastapi>=0.110", "uvicorn>=0.29"]
+anthropic = ["anthropic>=1.0"]  # only for the Anthropic provider; imported lazily, never loaded otherwise
 dev = ["pytest>=8.0", "fastapi>=0.110", "uvicorn>=0.29"]
 
 [project.scripts]

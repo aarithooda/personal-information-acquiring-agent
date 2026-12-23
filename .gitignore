@@ -39,3 +39,6 @@ benchmarks/data/
 
 # Benchmark v2: the corpus, labels, arms and reports describe the reader's habits and opinions. Code and the methodology are committed.
 benchmark_v2/data/
+
+# Model providers and prices: yours. config/models.example.toml is the committed reference (copy it to config/models.toml).
+config/models.toml

@@ -6,7 +6,7 @@ interpretable and can be recomputed later.
 import json
 import sqlite3
 
-STAGE1_MODEL = "openai/gpt-oss-20b"  # cheap and fast; supports strict JSON schemas on Groq
+STAGE1_MODEL = "openai/gpt-oss-20b"  # cheap and fast; the v1 default (the `v1_triage` task overrides it)
 PROMPT_VERSION = "stage1-v2"  # v2: no invented summaries for items without text
 
 CATEGORIES = ("ai", "software", "research", "other")

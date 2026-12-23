@@ -20,7 +20,7 @@ from datetime import datetime
 from pydantic import BaseModel, ValidationError, field_validator
 
 from pia.intel.classify import KINDS
-from pia.llm.client import LLM, LLMBadOutput, LLMError, LLMUnavailable
+from pia.llm.client import LLM, LLMBadOutput, LLMError, LLMMisconfigured, LLMUnavailable
 from pia.store.db import iso
 from pia.store.seed import slugify
 
@@ -200,11 +200,24 @@ def topic_index(conn: sqlite3.Connection) -> dict[str, int]:
     return index
 
 
-def apply(conn: sqlite3.Connection, row: sqlite3.Row, result: Assessment, model: str, domain_ids: dict[str, int], index: dict[str, int], now: datetime) -> None:
+def provider_and_model(llm, model: str) -> tuple[str, str]:
+    """The (provider, bare model) to store with a judgement. The meter knows how bare names resolve; without one
+    (tests, scripts) a prefix is honoured and a bare name means the default provider."""
+    config = getattr(llm, "config", None)
+    if config is not None:
+        ref = config.resolve(model)
+    else:
+        from pia.llm.registry import Registry
+
+        ref = Registry().resolve(model)
+    return ref.provider, ref.model
+
+
+def apply(conn: sqlite3.Connection, row: sqlite3.Row, result: Assessment, stored: tuple[str, str], domain_ids: dict[str, int], index: dict[str, int], now: datetime) -> None:
     """Store the raw judgement and fold it into the item. One transaction per item (the caller's `with conn`)."""
     conn.execute(
-        "INSERT INTO judgements (item_id, task, provider, model, version, payload, created_at) VALUES (?, 'assess', 'groq', ?, ?, ?, ?)",
-        (row["id"], model, PROMPT_VERSION, result.model_dump_json(), iso(now)),
+        "INSERT INTO judgements (item_id, task, provider, model, version, payload, created_at) VALUES (?, 'assess', ?, ?, ?, ?, ?)",
+        (row["id"], stored[0], stored[1], PROMPT_VERSION, result.model_dump_json(), iso(now)),
     )
     domain_id = row["domain_id"]
     if result.domain in domain_ids:
@@ -232,21 +245,21 @@ def apply(conn: sqlite3.Connection, row: sqlite3.Row, result: Assessment, model:
     )
 
 
-def _run_batch(conn, llm, model, batch, domains, domain_ids, index, now, report: AssessReport) -> None:
+def _run_batch(conn, llm, model, stored, batch, domains, domain_ids, index, now, report: AssessReport) -> None:
     try:
         results = _ask(llm, model, batch, domains)
     except LLMBadOutput:
         if len(batch) > 1:  # split to isolate whichever item the model cannot handle
             middle = len(batch) // 2
-            _run_batch(conn, llm, model, batch[:middle], domains, domain_ids, index, now, report)
-            _run_batch(conn, llm, model, batch[middle:], domains, domain_ids, index, now, report)
+            _run_batch(conn, llm, model, stored, batch[:middle], domains, domain_ids, index, now, report)
+            _run_batch(conn, llm, model, stored, batch[middle:], domains, domain_ids, index, now, report)
             return
         results = {}
     assessed_ids = []
     with conn:
         for position, row in enumerate(batch):
             if position in results:
-                apply(conn, row, results[position], model, domain_ids, index, now)
+                apply(conn, row, results[position], stored, domain_ids, index, now)
                 assessed_ids.append(row["id"])
             else:
                 conn.execute("UPDATE items SET assess_attempts = assess_attempts + 1 WHERE id = ?", (row["id"],))
@@ -262,12 +275,18 @@ def assess_pending(conn: sqlite3.Connection, llm: LLM, model: str, now: datetime
     domains = {row["slug"]: row["name"] for row in conn.execute("SELECT slug, name FROM domains WHERE enabled = 1 ORDER BY position")}
     domain_ids = {row["slug"]: row["id"] for row in conn.execute("SELECT id, slug FROM domains")}
     index = topic_index(conn)
+    stored = provider_and_model(llm, model)
     outages = 0
     for start in range(0, len(rows), batch_size):
         batch = rows[start : start + batch_size]
         try:
-            _run_batch(conn, llm, model, batch, domains, domain_ids, index, now, report)
+            _run_batch(conn, llm, model, stored, batch, domains, domain_ids, index, now, report)
             outages = 0
+        except LLMMisconfigured as exc:  # a bad key or model name fails every batch the same way: stop at once
+            log.warning("assessment stopped, check model settings: %s", exc)
+            report.failed_batches += 1
+            report.stopped_early = True
+            break
         except LLMUnavailable as exc:
             log.warning("assessment unavailable: %s", exc)
             report.failed_batches += 1

@@ -2,7 +2,9 @@
 #
 #   docker build -t pia .
 #   docker run -d --name pia -p 8765:8765 -v pia-data:/app/data \
-#       -e PIA_PASSWORD='a long password' -e GROQ_API_KEY=... -e PIA_ALLOWED_HOSTS=pia.example.org pia
+#       -v "$PWD/config/models.toml:/app/config/models.toml:ro" \
+#       -e PIA_PASSWORD='a long password' -e <YOUR_PROVIDER>_API_KEY=... -e PIA_ALLOWED_HOSTS=pia.example.org pia
+#   (config/models.toml names your provider; start from config/models.example.toml. Local providers need no key.)
 #
 # PIA refuses to listen on a public address without PIA_PASSWORD. Put HTTPS in front of it.
 FROM python:3.12-slim

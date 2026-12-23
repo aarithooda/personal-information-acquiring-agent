@@ -1,14 +1,18 @@
 """`pia doctor`: answers "why isn't it working?" without changing anything.
 
-Offline checks (default) read files and the database in read-only mode. `online=True` also makes
-small network calls: it tries each source over the last day (storing nothing) and asks Groq to
-list its models (this sends no data and costs nothing). The API key is never printed, only
-whether it was found, where, and that Groq accepts it.
+Offline checks (default) read files and the database in read-only mode, and check every model provider the
+configured tasks use: that the settings parse, that its key is found (the variable name and where, never the key),
+and that remote models have prices. `online=True` also makes small network calls: it tries each source over the last
+day (storing nothing), and sends each model provider ONE tiny real request through the same path PIA uses (router,
+adapter, structured-output ladder, validation). That is a billed call for a remote provider, typically a small
+fraction of a cent; local providers are free, and are first asked to list their models.
 """
 
+import importlib.util
 import os
 import sqlite3
 import sys
+import time
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -17,13 +21,16 @@ from typing import Literal
 
 import httpx
 
-from pia.config import PROJECT_ROOT, ConfigError, find_groq_api_key, find_jev_api_key
+from pia.config import PROJECT_ROOT, ConfigError, find_jev_api_key, find_key
 from pia.db import MIGRATIONS
 from pia.history import DatabaseMissing, connect_readonly
 from pia.http import SourceError, request_with_retry
 from pia.jev.client import JevClient
 from pia.jev.design import CURRENT_DESIGN
-from pia.llm.client import BASE_URL, LLMError
+from pia.intel.usage import ModelConfig
+from pia.llm.client import LLMBadOutput, LLMError, LLMMisconfigured, LLMUnavailable
+from pia.llm.registry import ProviderSpec
+from pia.llm.router import ModelRouter
 from pia.profile import ProfileError, approx_tokens, load_profile
 from pia.sources.base import Source
 from pia.sources.registry import load_sources
@@ -43,14 +50,49 @@ def _check_python() -> Check:
     return Check("Python", "ok", version)
 
 
-def _check_key(root: Path, environ: Mapping[str, str]) -> tuple[Check, str | None]:
+def _check_models_config(path: Path) -> tuple[Check, ModelConfig | None]:
     try:
-        key, origin = find_groq_api_key(root, environ)
+        config = ModelConfig.load(path)
     except ConfigError as exc:
-        return Check("API key", "fail", str(exc)), None
-    shape = "looks like a Groq key" if key.startswith("gsk_") else "does not start with 'gsk_'; double-check it"
-    status = "ok" if key.startswith("gsk_") else "warn"
-    return Check("API key", status, f"found in {origin} ({len(key)} characters, {shape})"), key
+        return Check("Models config", "fail", str(exc)), None
+    tasks = ", ".join(f"{task} -> {config.resolve(model)}" for task, model in config.tasks.items())
+    if not config.from_file:
+        return Check("Models config", "ok", f"no {path.name}: using the built-in defaults ({tasks}). "
+                                             "To choose another provider, copy config/models.example.toml to config/models.toml and uncomment one block"), config
+    return Check("Models config", "ok", tasks), config
+
+
+def _limits(spec: ProviderSpec) -> str:
+    parts = [f"{label} {value}" for label, value in (("max request tokens", spec.max_request_tokens), ("rpm", spec.rpm), ("tpm", spec.tpm), ("tpd", spec.tpd)) if value]
+    return "limits: " + (", ".join(parts) if parts else "none set")
+
+
+def _check_provider(name: str, config: ModelConfig, root: Path, environ: Mapping[str, str]) -> tuple[Check, bool]:
+    """The offline check for one provider a task uses. Returns (check, usable)."""
+    spec = config.registry.providers[name]
+    label = f"Model provider: {name}"
+    detail = f"{spec.type} adapter, {spec.structured} structured output; {_limits(spec)}"
+    if spec.type == "anthropic" and importlib.util.find_spec("anthropic") is None:
+        return Check(label, "fail", "the Anthropic SDK is not installed: run `pip install -e .[anthropic]`"), False
+    if spec.local or not spec.key_env:
+        note = f" Note: {spec.note}" if spec.note else ""
+        return Check(label, "ok", f"local, no key needed; the server must be running ({detail}).{note}"), True
+    try:
+        key, origin = find_key(spec.key_env, root, environ)
+    except ConfigError:
+        return Check(label, "fail", f"{spec.key_env} not found: put a line '{spec.key_env}=your_key' in .env, or set the environment variable"), False
+    shape = ""
+    if spec.key_prefix and not key.startswith(spec.key_prefix):
+        shape = f"; does not start with '{spec.key_prefix}', double-check it"
+    return Check(label, "warn" if shape else "ok", f"{spec.key_env} found in {origin} ({len(key)} characters{shape}); {detail}"), True
+
+
+def _check_prices(config: ModelConfig) -> Check:
+    unpriced = config.unpriced_models()
+    if not unpriced:
+        return Check("Model prices", "ok", "every remote model has a price, or is local")
+    return Check("Model prices", "warn", " ".join(config.warnings()) + (
+        ' [budget] unpriced = "stop" will refuse these models.' if config.unpriced_policy == "stop" else ' Add [models."provider:model"] input and output prices to config/models.toml.'))
 
 
 def _check_sources(config_path: Path) -> tuple[Check, list[Source] | None]:
@@ -89,17 +131,59 @@ def _check_database(path: Path) -> Check:
     return Check("Database", "ok", f"schema v{version}, last checked {last[:16].replace('T', ' ') + ' UTC' if last else 'never'}")
 
 
-def _check_groq(client: httpx.Client, key: str | None) -> Check:
-    if key is None:
-        return Check("Groq API", "fail", "skipped: no API key")
+PING_SCHEMA = {"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"], "additionalProperties": False}
+
+
+def _hint(exc: LLMError) -> str:
+    text = str(exc)
+    if isinstance(exc, LLMMisconfigured):
+        if "does not know this model" in text:
+            return "model name not found at this provider: check the name in config/models.toml"
+        if "refused the credentials" in text or "No API key" in text:
+            return "the key was rejected or is missing: check it and its permissions"
+        return 'the provider rejected the request: if structured output is the problem, set structured = "json" for this model'
+    if isinstance(exc, LLMBadOutput):
+        return 'the provider answered, but not in the expected shape: try structured = "json" for this model, or a stronger model'
+    if isinstance(exc, LLMUnavailable):
+        return "could not get an answer: network, rate limit or a server error; try again shortly"
+    return "unexpected failure"
+
+
+def _list_local_models(spec: ProviderSpec, model: str, client: httpx.Client) -> Check:
+    """Free: ask a local server which models it has, and check the configured one is there."""
+    label = f"Model server: {spec.name}"
     try:
-        request_with_retry(
-            client, "GET", f"{BASE_URL}/models", headers={"Authorization": f"Bearer {key}"}, retries=1, max_wait=5
-        )
-    except SourceError as exc:
-        hint = "the key was rejected; check it at console.groq.com" if "401" in str(exc) else "could not reach Groq"
-        return Check("Groq API", "fail", f"{hint} ({exc})")
-    return Check("Groq API", "ok", "reachable and the key is accepted")
+        response = request_with_retry(client, "GET", f"{spec.base_url.rstrip('/')}/models", retries=0, max_wait=1)
+        have = [entry.get("id", "") for entry in response.json().get("data", [])]
+    except (SourceError, ValueError, AttributeError) as exc:
+        return Check(label, "fail", f"cannot reach {spec.base_url}: is {spec.name} running? ({exc})")
+    if model not in have and f"{model}:latest" not in have:
+        shown = ", ".join(have[:8]) or "none"
+        return Check(label, "fail", f"model '{model}' is not available here (it has: {shown}); pull or load it first")
+    return Check(label, "ok", f"running, and '{model}' is available")
+
+
+def _check_provider_online(name: str, model_ref: str, config: ModelConfig, client: httpx.Client, root: Path, environ: Mapping[str, str]) -> list[Check]:
+    spec = config.registry.providers[name]
+    checks: list[Check] = []
+    if spec.local and spec.type == "openai":
+        listed = _list_local_models(spec, config.resolve(model_ref).model, client)
+        checks.append(listed)
+        if listed.status == "fail":
+            return checks
+    router = ModelRouter(config.registry, client, environ=environ, root=root)
+    started = time.perf_counter()
+    try:
+        router.complete_json(model=model_ref, system="Reply with JSON.", user='Reply with {"ok": true}.', schema_name="doctor_ping",
+                             schema=PING_SCHEMA, max_tokens=256, reasoning_effort="low")
+    except LLMError as exc:
+        checks.append(Check(f"Model API: {name}", "fail", f"{_hint(exc)} ({exc})"))
+        return checks
+    millis = int((time.perf_counter() - started) * 1000)
+    usage = router.last_usage
+    tokens = f", {usage['input_tokens']} in / {usage['output_tokens']} out" if usage else ""
+    checks.append(Check(f"Model API: {name}", "ok", f"{model_ref} answered in {millis} ms{tokens}"))
+    return checks
 
 
 def _check_source_online(source: Source, client: httpx.Client, now: datetime) -> Check:
@@ -165,10 +249,18 @@ def run_checks(
     sources: list[Source] | None = None,
     now: datetime | None = None,
     profile_path: Path | None = None,
+    models_path: Path | None = None,
 ) -> list[Check]:
     checks = [_check_python()]
-    key_check, key = _check_key(root, environ)
-    checks.append(key_check)
+    models_check, models = _check_models_config(models_path or root / "config" / "models.toml")
+    checks.append(models_check)
+    usable: dict[str, bool] = {}
+    if models is not None:
+        for name in models.task_providers():
+            provider_check, ok = _check_provider(name, models, root, environ)
+            checks.append(provider_check)
+            usable[name] = ok
+        checks.append(_check_prices(models))
     sources_check, loaded = _check_sources(config_path)
     checks += [sources_check, _check_database(db_path)]
 
@@ -182,7 +274,13 @@ def run_checks(
 
     if online and client is not None:
         now = now or datetime.now(timezone.utc)
-        checks.append(_check_groq(client, key))
+        if models is not None:
+            for name in models.task_providers():
+                if not usable.get(name):
+                    checks.append(Check(f"Model API: {name}", "fail", "skipped: not configured (see above)"))
+                    continue
+                model_ref = next(model for model in models.tasks.values() if models.resolve(model).provider == name)
+                checks += _check_provider_online(name, model_ref, models, client, root, environ)
         if jev_found:
             checks.append(_check_jev_online(client, jev_found[0]))
         for source in sources if sources is not None else (loaded or []):

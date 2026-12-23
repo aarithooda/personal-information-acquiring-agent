@@ -143,11 +143,11 @@ claims. Tasks: classification, relevance, importance, topic extraction, deduplic
 explanation, source evaluation, opportunity extraction, personalisation. Not every item goes through expensive
 models. Track usage and cost. Keep providers replaceable.
 
-[A] **Groq is the only external model provider** (owner's decision, 2026-11-16). Jev stays in the codebase,
+[A] **Model providers are configuration** (owner's decision 2026-12-05, revising 2026-11-16's "Groq only"; the owner's own instance stays on Groq). Jev stays in the codebase,
 switched off, for possible future use.
 
 [P] See ARCHITECTURE.md, "Model routing". In short: deterministic first; batched `gpt-oss-20b` for assessment;
-`gpt-oss-120b` only for full briefs, opportunity extraction and source evaluation, all on Groq. The system
+`gpt-oss-120b` only for full briefs, opportunity extraction and source evaluation (on the owner's Groq instance). The system
 degrades to deterministic operation with no keys at all.
 
 ## 9. Explicitly out of scope

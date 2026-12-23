@@ -1,0 +1,170 @@
+# Which model provider does which job, and what it costs. Copy this file to `config/models.toml` (git-ignored, yours),
+# then uncomment ONE provider block below and put that provider's key in `.env` (the name is in the block).
+# Check it with `pia doctor`, and `pia doctor --online` to make one tiny real call per provider.
+#
+# There is NO default provider: until you choose one, PIA runs without models (it still acquires, classifies, ranks
+# and links items) and says so on the System page.
+#
+# How to read a block
+#   [tasks]  each job's model, written `provider:model` (split at the FIRST colon, so `ollama:gpt-oss:20b` is fine).
+#            assess      batched significance, topics and a one-line summary for new items (high volume: cheap model)
+#            brief       the full structured explanation, written on demand (stronger model)
+#            extract     opportunity details such as deadline and eligibility (stronger model)
+#            source_eval judging suggested sources (stronger model)
+#   [models."provider:model"]  the price in US dollars per million tokens (`input`, `output`), and any capability that
+#            differs for that model (for example `structured = "json"`, `reasoning_effort = false`).
+#   [providers.<name>]  override anything a built-in preset says: `base_url`, `key_env`, `structured`
+#            (strict | schema | json | prompt), `max_tokens_param`, `rpm`, `tpm`, `tpd`, `max_request_tokens`, `extra_body`.
+#            You rarely need it: the presets cover the providers below.
+#
+# Prices are ESTIMATES for the cost meter. Providers change them: check the provider's pricing page and edit here.
+# A remote model with no price is not counted toward the daily cap, and PIA says so (System page and `pia doctor`).
+# `unpriced = "stop"` under [budget] makes the worker refuse models that have no price instead.
+#
+# PIA's prompts were tuned on OpenAI's gpt-oss models. Other models may judge significance more strictly or loosely and
+# write thinner or longer briefs. Replies are always validated locally, with one repair retry, but quality is yours to judge.
+#
+# Verified by the maintainer: Groq, OpenAI, Anthropic and Ollama. The other six presets should work; not verified by the
+# maintainer. If one does not, `pia doctor --online` says why, and `[providers.<name>]` can fix the capability.
+
+# >>> BLOCK common
+# [providers]
+# jev = false                    # Jev (TypeSafe) is integrated but dormant: a key alone never switches it on
+#
+# [budget]
+# assess_items_per_cycle = 160   # at most this many items are sent for assessment in one cycle
+# briefs_per_cycle = 12          # briefs written ahead of time for the top of Home
+# daily_usd = 1.00               # the worker stops calling priced models for the day once estimated spend reaches this
+# unpriced = "warn"              # "warn": calls to a model with no price still run (flagged). "stop": they are refused.
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Groq (verified by the maintainer). Key: GROQ_API_KEY from console.groq.com; a free tier exists.
+# Prices: https://groq.com/pricing (these are the figures PIA has used so far; check them). On the free tier also add, to be gentle with its limits:
+#   [providers.groq]  rpm = 30  tpm = 8000  tpd = 200000  max_request_tokens = 8000
+# >>> BLOCK groq
+# [tasks]
+# assess = "groq:openai/gpt-oss-20b"
+# brief = "groq:openai/gpt-oss-120b"
+# extract = "groq:openai/gpt-oss-120b"
+# source_eval = "groq:openai/gpt-oss-120b"
+#
+# [models."groq:openai/gpt-oss-20b"]
+# input = 0.075
+# output = 0.30
+#
+# [models."groq:openai/gpt-oss-120b"]
+# input = 0.15
+# output = 0.60
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OpenAI (verified by the maintainer). Key: OPENAI_API_KEY from platform.openai.com.
+# Prices: https://openai.com/api/pricing (the gpt-5-mini figure is from third-party listings in December 2026: verify it,
+# and add a price for gpt-5 yourself).
+# Reasoning models reject a non-default temperature, so the preset sends none.
+# >>> BLOCK openai
+# [tasks]
+# assess = "openai:gpt-5-mini"
+# brief = "openai:gpt-5"
+# extract = "openai:gpt-5"
+# source_eval = "openai:gpt-5"
+#
+# [models."openai:gpt-5-mini"]
+# input = 0.25
+# output = 2.00
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Anthropic (verified by the maintainer). Key: ANTHROPIC_API_KEY from console.anthropic.com.
+# Needs the optional SDK: `pip install -e .[anthropic]`.  Prices: https://platform.claude.com/docs/en/about-claude/pricing
+# (not filled in here: the published figures changed between sources; add `[models."anthropic:<model>"]` input/output).
+# If a model rejects the effort setting PIA sends for some jobs, add `reasoning_effort = false` to that model's table.
+# >>> BLOCK anthropic
+# [tasks]
+# assess = "anthropic:claude-haiku-5-5"
+# brief = "anthropic:claude-sonnet-5-5"
+# extract = "anthropic:claude-sonnet-5-5"
+# source_eval = "anthropic:claude-sonnet-5-5"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Ollama (verified by the maintainer): a model on your own machine; nothing leaves it. No key. Start Ollama first.
+# Ollama's default context window is small and long prompts are cut SILENTLY. Raise it (for example `OLLAMA_CONTEXT_LENGTH=16384`
+# in Ollama's environment, or `num_ctx` in a Modelfile), and keep `max_request_tokens` at or below it. Batched assessment
+# on a laptop is slow; a cycle may take a long while. Local models are free: they show as "local" on the System page.
+# >>> BLOCK ollama
+# [tasks]
+# assess = "ollama:gpt-oss:20b"
+# brief = "ollama:gpt-oss:20b"
+# extract = "ollama:gpt-oss:20b"
+# source_eval = "ollama:gpt-oss:20b"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Gemini: should work; not verified by the maintainer. Key: GEMINI_API_KEY (Google AI Studio), through Google's
+# OpenAI-compatible endpoint. Prices: https://ai.google.dev/pricing (not filled in).
+# >>> BLOCK gemini
+# [tasks]
+# assess = "gemini:gemini-2.5-flash"
+# brief = "gemini:gemini-2.5-pro"
+# extract = "gemini:gemini-2.5-pro"
+# source_eval = "gemini:gemini-2.5-pro"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Mistral: should work; not verified by the maintainer. Key: MISTRAL_API_KEY. Prices: https://mistral.ai/pricing (not filled in).
+# >>> BLOCK mistral
+# [tasks]
+# assess = "mistral:mistral-small-latest"
+# brief = "mistral:mistral-large-latest"
+# extract = "mistral:mistral-large-latest"
+# source_eval = "mistral:mistral-large-latest"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# DeepSeek: should work; not verified by the maintainer. Key: DEEPSEEK_API_KEY. It offers JSON mode only (no schema
+# enforcement), so PIA states the schema in the prompt and validates the answer itself. Prices: https://api-docs.deepseek.com
+# (not filled in).
+# >>> BLOCK deepseek
+# [tasks]
+# assess = "deepseek:deepseek-chat"
+# brief = "deepseek:deepseek-chat"
+# extract = "deepseek:deepseek-chat"
+# source_eval = "deepseek:deepseek-chat"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# OpenRouter: should work; not verified by the maintainer. Key: OPENROUTER_API_KEY. Schema support depends on the routed
+# model; to require providers that honour it, add to [providers.openrouter]:  extra_body = { provider = { require_parameters = true } }
+# Prices vary by routed model: https://openrouter.ai/models (not filled in).
+# >>> BLOCK openrouter
+# [tasks]
+# assess = "openrouter:openai/gpt-oss-20b"
+# brief = "openrouter:openai/gpt-oss-120b"
+# extract = "openrouter:openai/gpt-oss-120b"
+# source_eval = "openrouter:openai/gpt-oss-120b"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Together: should work; not verified by the maintainer. Key: TOGETHER_API_KEY. Per-model support for structured output
+# varies; if a model rejects schemas, set `structured = "json"` in its [models."together:<model>"] table.
+# Prices: https://www.together.ai/pricing (not filled in).
+# >>> BLOCK together
+# [tasks]
+# assess = "together:openai/gpt-oss-20b"
+# brief = "together:openai/gpt-oss-120b"
+# extract = "together:openai/gpt-oss-120b"
+# source_eval = "together:openai/gpt-oss-120b"
+# <<< END
+
+# ---------------------------------------------------------------------------------------------------------------------
+# LM Studio: should work; not verified by the maintainer. A model on your own machine; no key. Start LM Studio's local
+# server first and load the model; use the model name it shows. Like Ollama, mind the context window.
+# >>> BLOCK lmstudio
+# [tasks]
+# assess = "lmstudio:openai/gpt-oss-20b"
+# brief = "lmstudio:openai/gpt-oss-20b"
+# extract = "lmstudio:openai/gpt-oss-20b"
+# source_eval = "lmstudio:openai/gpt-oss-20b"
+# <<< END
