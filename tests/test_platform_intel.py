@@ -383,7 +383,10 @@ def test_related_items_same_stories_and_citations_are_linked_and_lift_the_earlie
     assert item(conn, paper)["context_boost"] > 0 and item(conn, story)["context_boost"] == 0  # the same story twice is not a development
     assert [r["direction"] for r in relate.related_for(conn, paper)] == ["later"] and relate.story_ids(conn, story) == {story, retelling}
     refresh_rank(conn, NOW)
-    assert queries.feed_item(conn.execute(f"SELECT {queries.FEED_COLUMNS} FROM items i LEFT JOIN domains d ON d.id = i.domain_id WHERE i.id = ?", (paper,)).fetchone())["resurfaced"]
+    def shown(item_id):
+        return queries.feed_item(conn.execute(f"SELECT {queries.FEED_COLUMNS} FROM items i LEFT JOIN domains d ON d.id = i.domain_id WHERE i.id = ?", (item_id,)).fetchone())
+    assert shown(paper)["resurfaced"] and shown(paper)["cited"]
+    assert not shown(story)["cited"]  # a retelling is not a citation
     assert relate.relate_pending(conn, NOW) == 0  # done once per item
 
 

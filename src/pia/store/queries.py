@@ -14,7 +14,8 @@ from pia.store.db import days_ago
 FEED_COLUMNS = """i.id, i.title, i.url, i.source_name, i.kind, i.summary, i.published_at, i.acquired_at, i.sort_at,
                   i.importance, i.relevance, i.score, i.rank, i.read_at, i.saved_at, i.dismissed_at, i.signals, i.stage,
                   i.context_boost, i.muted, d.slug AS domain_slug, d.short AS domain_short, d.hue AS domain_hue,
-                  (i.content IS NOT NULL AND i.content != '') AS has_text"""
+                  (i.content IS NOT NULL AND i.content != '') AS has_text,
+                  EXISTS (SELECT 1 FROM relations r WHERE r.other_id = i.id AND r.kind = 'references') AS cited"""
 HOME_WINDOW_DAYS = 10
 HOME_MAX = 12
 HOME_PER_DOMAIN = 3
@@ -30,6 +31,7 @@ def feed_item(row: sqlite3.Row, topics: list[dict] | None = None) -> dict:
         "read": row["read_at"] is not None, "saved": row["saved_at"] is not None, "dismissed": row["dismissed_at"] is not None,
         "domain": row["domain_slug"], "domain_short": row["domain_short"], "hue": row["domain_hue"],
         "assessed": row["stage"] == "assessed", "has_text": bool(row["has_text"]), "resurfaced": row["context_boost"] > 0.02,
+        "cited": bool(row["cited"]),  # a later item links to this one; "resurfaced" alone only means something related appeared
         "muted": bool(row["muted"]), "spam": bool(signals.get("clone_swarm")),
         "signals": {key: signals[key] for key in ("points", "comments", "stars", "upvotes", "deadline", "location", "organisation") if signals.get(key) not in (None, "")},
     }

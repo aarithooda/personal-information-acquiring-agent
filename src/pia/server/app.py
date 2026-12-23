@@ -227,6 +227,8 @@ def create_app(db_path: str | Path, services: Services, *, worker: Worker | None
                     "opportunities": conn.execute("SELECT COUNT(*) FROM opportunities o JOIN items i ON i.id = o.item_id WHERE i.dismissed_at IS NULL AND (o.deadline IS NULL OR o.deadline >= ?)", (moment.date().isoformat(),)).fetchone()[0],
                     "recommendations": conn.execute("SELECT COUNT(*) FROM sources WHERE status = 'candidate'").fetchone()[0],
                     "items": conn.execute("SELECT COUNT(*) FROM items").fetchone()[0],
+                    # Distinct items: summing the spaces would count an item once for every space it is in.
+                    "new_today": conn.execute("SELECT COUNT(*) FROM items WHERE acquired_at >= ?", (db.days_ago(moment, 1),)).fetchone()[0],
                 },
                 "onboarding": {"rated": sum(g["rated"] for g in groups), "total": sum(g["total"] for g in groups), "dismissed": bool(db.get_setting(conn, "onboarding_dismissed", False))},
                 "agent": {"running": bool(worker and worker.running), "background": worker is not None, "last_run": dict(last_run) if last_run else None, "notes": services.notes,

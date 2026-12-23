@@ -120,7 +120,7 @@ function WhyPanel({ item, opportunity }) {
   return html`<div><h3>Why you are seeing this</h3>
     <${MarginNote} reasons=${reasons(item, opportunity)} />
     <dl class="kv">
-      <div><dt>Significance in its field</dt><dd><div class="meter" role="img" aria-label=${`Significance ${significance} out of 100`}><i style=${{ width: significance + "%" }}></i></div></dd></div>
+      <div><dt>${item.assessed ? "Significance in its field" : "Significance (estimated, no model has read it)"}</dt><dd><div class="meter" role="img" aria-label=${`Significance ${significance} out of 100`}><i style=${{ width: significance + "%" }}></i></div></dd></div>
       <div><dt>Fit with your interests</dt><dd><div class="meter" role="img" aria-label=${`Fit ${fit} out of 100`}><i style=${{ width: fit + "%" }}></i></div></dd></div>
     </dl></div>`;
 }

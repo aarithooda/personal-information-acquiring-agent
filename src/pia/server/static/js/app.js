@@ -130,8 +130,7 @@ const norm = (text) => (text || "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 function Masthead({ boot, briefing, loading, opps }) {
   const now = new Date();
   const hour = now.getHours();
-  const newCount = boot.domains.reduce((sum, domain) => sum + domain.new_today, 0);
-  const parts = standfirst(newCount, briefing.length, opps);
+  const parts = standfirst(boot.counts.new_today, briefing.length, opps);
   const run = boot.agent.last_run;
   return html`<header class="masthead">
     <div>

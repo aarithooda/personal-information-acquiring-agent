@@ -447,8 +447,10 @@ assert.deepEqual(u.reasons({ topics: [{ name: "AI agents", level: 3 }, { name: "
   ["Your priority: AI agents and Large language models.", "1,487 stars on GitHub."]);
 assert.deepEqual(u.reasons({ topics: [{ name: "Linear algebra", level: 2 }], signals: { points: 817, comments: 691 } }),
   ["You follow Linear algebra.", "817 points and 691 comments on Hacker News."]);
-assert.deepEqual(u.reasons({ topics: [], signals: { points: 120 }, resurfaced: true, importance: 0.9 }), ["Newer work builds on this.", "Assessed as significant in its field."]);
-assert.deepEqual(u.reasons({ topics: [], signals: { upvotes: 66 }, importance: 0.9 }), ["66 upvotes on Hugging Face Papers.", "Assessed as significant in its field."]);
+assert.deepEqual(u.reasons({ topics: [], signals: { points: 120 }, resurfaced: true, cited: true, assessed: true, importance: 0.9 }), ["A newer item refers to this.", "Assessed as significant in its field."]);
+assert.deepEqual(u.reasons({ topics: [], signals: {}, resurfaced: true, cited: false }), ["Related items have appeared since."]);  // related is not a citation
+assert.deepEqual(u.reasons({ topics: [], signals: {}, assessed: false, importance: 0.9, domain_short: "AI" }), ["Ranks near the top of AI."]);  // no model read it, so nothing was assessed
+assert.deepEqual(u.reasons({ topics: [], signals: { upvotes: 66 }, assessed: true, importance: 0.9 }), ["66 upvotes on Hugging Face Papers.", "Assessed as significant in its field."]);
 assert.deepEqual(u.reasons({ topics: [], signals: {}, importance: 0.1, domain_short: "Maths" }), ["Ranks near the top of Maths."]);
 assert.equal(u.reasons({ topics: [{ name: "A", level: 3 }], signals: { stars: 5 }, resurfaced: true, importance: 1 }).length, 2);
 

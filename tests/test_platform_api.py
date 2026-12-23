@@ -43,6 +43,12 @@ def test_bootstrap_and_home_describe_the_library(world):
     boot = client.get("/api/bootstrap").json()
     assert {d["slug"]: d["unread"] for d in boot["domains"]}["ai"] == 2 and boot["counts"]["items"] == 4 and boot["counts"]["opportunities"] == 1
     assert boot["agent"] == {"running": False, "background": False, "last_run": None, "notes": [], "models": False} and boot["auth_required"] is False
+    # An item in two spaces is one new item (summing the spaces used to count it twice).
+    conn = world["conn"]
+    conn.execute("INSERT OR IGNORE INTO item_domains (item_id, domain_id, weight) SELECT ?, id, 0.6 FROM domains", (world["ids"]["llm"],))
+    conn.commit()
+    boot = client.get("/api/bootstrap").json()
+    assert boot["counts"]["new_today"] == 4 < sum(d["new_today"] for d in boot["domains"])
     home = client.get("/api/home").json()
     assert len(home["featured"]) == 4 and home["deadlines"][0]["programme"] == "Agents hackathon" and home["deadlines"][0]["days_left"] == 16
 

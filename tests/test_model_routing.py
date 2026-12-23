@@ -179,7 +179,8 @@ def test_with_no_models_file_and_a_groq_key_behaviour_is_what_it_always_was(tmp_
         services.close()
 
 
-def test_with_no_models_file_and_no_key_it_runs_deterministically_and_says_how_to_choose(tmp_path):
+def test_with_no_models_file_and_no_key_it_runs_deterministically_and_says_how_to_choose(tmp_path, monkeypatch):
+    monkeypatch.setattr("pia.config.ENV_FILES", ())  # a developer's real .env must not decide this test
     services = build_services({}, models_path=tmp_path / "missing.toml")
     try:
         assert not services.models_available and services.llm is None and services.groq_key is None

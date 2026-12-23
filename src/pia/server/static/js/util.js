@@ -159,8 +159,9 @@ export function reasons(item, opportunity) {  // eslint-disable-line no-unused-v
   if (signals.points >= 250) out.push(`${group(signals.points)} points and ${group(signals.comments)} comments on Hacker News.`);
   else if (signals.stars) out.push(`${group(signals.stars)} stars on GitHub.`);
   else if (signals.upvotes >= 30) out.push(`${signals.upvotes} upvotes on Hugging Face Papers.`);
-  if (item.resurfaced && out.length < 2) out.push("Newer work builds on this.");
-  if (item.importance >= 0.68 && out.length < 2) out.push("Assessed as significant in its field.");
+  // Each clause must be literally true: "refers to" needs a stored citation, "assessed" needs a model's judgement.
+  if (item.resurfaced && out.length < 2) out.push(item.cited ? "A newer item refers to this." : "Related items have appeared since.");
+  if (item.assessed && item.importance >= 0.68 && out.length < 2) out.push("Assessed as significant in its field.");
   if (!out.length) out.push(`Ranks near the top of ${item.domain_short || "its space"}.`);
   return out.slice(0, 2);
 }
